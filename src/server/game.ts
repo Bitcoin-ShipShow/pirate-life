@@ -196,6 +196,8 @@ export class Game {
   /** Set up a game: teams are drawn from the pirates still in. (The host can also jump to any game.) */
   openStage(stage: Stage) {
     if (!STAGES.includes(stage)) throw new GameError("No such game");
+    // practice mode: everyone plays every game (latecomers and earlier losers too)
+    if (!this.s.settings.knockouts) for (const p of Object.values(this.s.players)) delete p.out;
     const left = this.alive();
     if (left.length < 2) throw new GameError("Need at least 2 pirates still in");
     this.s.stage = stage;
@@ -287,6 +289,7 @@ export class Game {
     num("drunkMaxSeconds", 15, 600);
     num("countdownSeconds", 0, 10);
     num("prizeSats", 0, 10_000_000);
+    if (typeof patch.knockouts === "boolean") st.knockouts = patch.knockouts;
     if (typeof patch.title === "string" && patch.title.trim()) st.title = patch.title.trim().slice(0, 60);
     this.changed();
   }
@@ -331,7 +334,7 @@ export class Game {
       const teams = stage === "toenail" ? this.s.toe!.teams : this.s.canoe!.teams;
       const scores = teams.map((t) => t.score);
       const winner = scores[0] === scores[1] ? (this.random() < 0.5 ? 0 : 1) : scores[0] > scores[1] ? 0 : 1;
-      const out = teams[1 - winner].members.filter((pk) => this.s.players[pk]);
+      const out = this.s.settings.knockouts ? teams[1 - winner].members.filter((pk) => this.s.players[pk]) : [];
       for (const pk of out) this.s.players[pk].out = stage;
       result = { stage, winner, scores, out, reason };
     } else {
@@ -339,7 +342,7 @@ export class Game {
       const ranked = Object.entries(d.drinkers).sort((a, b) => b[1].total - a[1].total);
       const champion = sick ?? ranked[0]?.[0];
       if (sick) d.sick = sick;
-      const out = ranked.map(([pk]) => pk).filter((pk) => pk !== champion);
+      const out = ranked.map(([pk]) => pk).filter((pk) => pk !== champion && this.s.settings.knockouts);
       for (const pk of out) if (this.s.players[pk]) this.s.players[pk].out = "drunk";
       result = { stage, out, champion, reason };
       this.s.champion = champion;

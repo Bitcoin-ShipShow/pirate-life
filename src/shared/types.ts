@@ -42,6 +42,8 @@ export interface Settings {
   countdownSeconds: number;
   /** The champion's prize. */
   prizeSats: number;
+  /** false = practice: losers stay in, so every game can be tried by everyone. */
+  knockouts: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   drunkMaxSeconds: 120,
   countdownSeconds: 3,
   prizeSats: 5000,
+  knockouts: true,
 };
 
 export interface PubPlayer {

@@ -32,7 +32,7 @@ fit();
 
 const face = (s: PubState, pk: string) => `<img class="face" src="${esc(pic(s, pk))}" alt="" referrerpolicy="no-referrer">`;
 const HOW: Record<string, string> = {
-  toenail: "Type words from the <b>Bitcoin whitepaper</b> to grow your team's toenail. Words used more often in the whitepaper are worth more!",
+  toenail: "Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow.",
   canoe: "Everyone steers the canoe with their own slider. Grab 🍾 rum (1), 💰 treasure (3), <b class='btc'>₿</b> bitcoin (5)!",
   drunk: "Stop the wheel to drink. Big drinks have thin slices. Double one drink, once. First pirate to throw up is the champion!",
 };

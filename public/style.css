@@ -304,3 +304,5 @@ body:not([data-stage="lobby"]) .bd-join { left: 16px; top: 16px; bottom: auto; o
 .host-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; align-items: end; }
 .host-settings label { font: 14px Arial, sans-serif; display: grid; gap: 3px; }
 body[data-screen="join"] [data-show="join"] { display: block; }
+.host-check { display: flex !important; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.host-check input { width: auto; }

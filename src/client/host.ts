@@ -67,7 +67,7 @@ function render(s: PubState) {
   $("#end").hidden = s.phase !== "play";
   $("#plus").hidden = s.phase !== "play";
   const alive = Object.values(s.players).filter((p) => !p.out).length;
-  $("#where").innerHTML = `<b>${esc(STAGE_TITLE[s.stage])}</b> · ${s.stage === "lobby" ? "lobby" : s.phase}${s.phase === "play" ? ` · ⏱ ${clockText(secondsLeft(s))}` : ""} · ${alive} still in`;
+  $("#where").innerHTML = `${s.settings.knockouts === false ? `<span class="warn">PRACTICE MODE (nobody is knocked out)</span><br>` : ""}<b>${esc(STAGE_TITLE[s.stage])}</b> · ${s.stage === "lobby" ? "lobby" : s.phase}${s.phase === "play" ? ` · ⏱ ${clockText(secondsLeft(s))}` : ""} · ${alive} still in`;
   const pks = Object.keys(s.players);
   $("#count").textContent = `(${pks.length})`;
   $("#players").innerHTML = pks
@@ -79,7 +79,11 @@ function render(s: PubState) {
   if (!settingsFilled) {
     settingsFilled = true;
     const f = $("#settings") as HTMLFormElement;
-    for (const [k, v] of Object.entries(s.settings)) if (f.elements.namedItem(k)) (f.elements.namedItem(k) as HTMLInputElement).value = String(v);
+    for (const [k, v] of Object.entries(s.settings)) {
+      const el = f.elements.namedItem(k) as HTMLInputElement | null;
+      if (el?.type === "checkbox") el.checked = v !== false;
+      else if (el) el.value = String(v);
+    }
   }
 }
 
@@ -97,8 +101,9 @@ $("#players").addEventListener("click", (e) => {
 });
 $("#settings").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const body: Record<string, number> = {};
-  for (const [k, v] of new FormData(e.target as HTMLFormElement)) body[k] = Number(v);
+  const body: Record<string, number | boolean> = {};
+  for (const [k, v] of new FormData(e.target as HTMLFormElement)) if (k !== "knockouts") body[k] = Number(v);
+  body.knockouts = ($("#settings [name=knockouts]") as HTMLInputElement).checked;
   await api("settings", body);
   toast("Saved", "ok");
 });

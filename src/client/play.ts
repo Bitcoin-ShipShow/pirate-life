@@ -161,7 +161,7 @@ function face(s: PubState, pk: string) {
 }
 
 const HOW: Record<string, string> = {
-  toenail: `Type words from the <b>Bitcoin whitepaper</b>. Words used more often in the whitepaper are worth more. Little words (the, of, and…) don't count. Each word counts once for you, but your teammates can type it too. The team whose toenail grows longer wins. <b>The losing team is out.</b>`,
+  toenail: `Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow. <b>The losing team is out.</b>`,
   canoe: `Your team shares one toenail canoe. <b>Everyone</b> steers with their own slider, and the boat follows the whole team. Work together to grab 🍾 rum (1), 💰 treasure (3) and <b class="btc">₿</b> bitcoin (5). The team with the most loot makes it ashore. <b>The other boat sinks.</b>`,
   drunk: `Every pirate for himself. Stop your wheel to drink what it lands on: big drinks have thin slices. Once in the game you can <b>DOUBLE</b> a drink while he's drinking it. <b>The first pirate to throw up is the champion!</b>`,
 };
@@ -177,11 +177,14 @@ function resultText(s: PubState) {
   const r = s.result;
   if (!r) return "";
   if (r.stage === "drunk") return r.champion === me ? `🤮 <b>You threw up first: YOU'RE THE CHAMPION!</b>` : `🤮 <b>${esc(nameOf(s, r.champion!))}</b> threw up first and is the champion!`;
+  const teams = r.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
+  const mine = teams?.findIndex((t) => t.members.includes(me)) ?? -1;
+  if (mine >= 0 && mine !== r.winner) return `😬 <b>Your team lost.</b> Practice mode is on, so you stay in.`;
   return `🎉 <b>Your team won!</b> You're through to the next game.`;
 }
 
 function outText(s: PubState, why: Stage | "late") {
-  const head = why === "late" ? "You joined after the show started, so you're watching this one." : why === "drunk" ? "Good drinking, pirate!" : `Your team lost <b>${esc(STAGE_TITLE[why])}</b>. You're out, but stay and watch!`;
+  const head = s.settings.knockouts === false && why === "late" ? "Practice mode: you'll be in the next game." : why === "late" ? "You joined after the show started, so you're watching this one." : why === "drunk" ? "Good drinking, pirate!" : `Your team lost <b>${esc(STAGE_TITLE[why])}</b>. You're out, but stay and watch!`;
   const now = s.phase === "over" && s.result ? ` <span class="muted">· ${esc(STAGE_TITLE[s.result.stage])} is over</span>` : s.phase === "intro" ? ` <span class="muted">· next: ${esc(STAGE_TITLE[s.stage])}</span>` : "";
   return `${head}${now}`;
 }
@@ -224,12 +227,6 @@ function toenail(s: PubState) {
   chip.style.setProperty("--tc", t.color);
   const other = s.toe!.teams[1 - ti];
   chip.title = `${other.name}: ${fmt(other.score)}`;
-  const mine = new Set(s.toe!.scored[me] ?? []);
-  const html = t.words.slice(0, 60).map((w) => `<span class="tw${mine.has(w.w) ? " mine" : ""}">${esc(w.w)} <small>${w.pts}</small></span>`).join("") || `<span class="muted small">Nothing yet. Start typing!</span>`;
-  if ($("#team-words").dataset.html !== html) {
-    $("#team-words").dataset.html = html;
-    $("#team-words").innerHTML = html;
-  }
 }
 const wordInput = $("#word") as HTMLInputElement;
 $("#word-form").addEventListener("submit", async (e) => {

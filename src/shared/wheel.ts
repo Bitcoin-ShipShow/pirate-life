@@ -1,5 +1,5 @@
-// Get the Pirate Drunk: the drinks wheel. Big drinks get thin slices. The wheel's speed swells and
-// eases, so stopping on a bottle of rum takes good timing. Server and pages share this so they
+// Get the Pirate Drunk: the drinks wheel. Big drinks get thin slices, so stopping on a bottle of
+// rum takes good timing. The wheel turns at one steady speed. Server and pages share this so they
 // agree, to the degree, where a wheel stopped.
 
 export interface Slice {
@@ -34,7 +34,8 @@ const WOBBLE_HZ = 0.55;
 
 /** Random wheel motion for a new spin. */
 export function newMotion(r: () => number) {
-  return { w0: 300 + r() * 110, a0: 0.28 + r() * 0.22, ph: r() * Math.PI * 2 };
+  // always the same speed (one turn a second); only where it starts is random
+  return { w0: 360, a0: 0, ph: r() * Math.PI * 2 };
 }
 
 /** The wheel's turn (degrees, clockwise) `ms` after it starts spinning. */

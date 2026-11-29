@@ -124,3 +124,16 @@ test("late joiners watch", () => {
   g.join("late".padEnd(64, "0"), "Latecomer");
   assert.equal(g.s.players["late".padEnd(64, "0")].out, "late");
 });
+
+test("practice mode: nobody is knocked out, and everyone plays every game", () => {
+  const { g, pks, clock } = setup(4);
+  g.setSettings({ knockouts: false });
+  g.next();
+  g.next();
+  clock.add(3000 + 45_000);
+  g.tick();
+  assert.equal(g.s.result!.out.length, 0);
+  assert.ok(pks.every((pk) => !g.s.players[pk].out));
+  g.openStage("drunk");
+  assert.equal(Object.keys(g.s.drunk!.drinkers).length, 4);
+});
