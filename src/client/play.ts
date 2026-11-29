@@ -130,6 +130,7 @@ function render(s: PubState) {
   document.querySelectorAll(".prize-sats").forEach((el) => (el.textContent = fmt(s.settings.prizeSats)));
   const p = s.players[me];
   $("#claim").hidden = !(s.champion === me && (s.stage === "done" || (s.stage === "drunk" && s.phase === "over")));
+  backdrop(p && !p.out && s.phase === "intro" ? s : null);
   if (!p) return show("join");
   if (s.stage === "lobby") return msg(lobbyText(s));
   if (s.stage === "done") return msg(doneText(s));
@@ -139,6 +140,17 @@ function render(s: PubState) {
   if (s.stage === "toenail") return toenail(s);
   if (s.stage === "canoe") return canoe(s);
   if (s.stage === "drunk") return drunk(s);
+}
+
+// before games 2 and 3: the boats / the beach (zoomed in on your pirate) behind the instructions
+let bgView: ShowView | null = null;
+function backdrop(s: PubState | null) {
+  const on = !!s && s.phase === "intro" && (s.stage === "canoe" || s.stage === "drunk");
+  $("#msg-bg").hidden = !on;
+  document.body.classList.toggle("has-bg", on);
+  if (!on) return;
+  bgView ??= new ShowView($("#msg-bg"), { me });
+  bgView.render(s!);
 }
 
 function msg(html: string) {
@@ -199,7 +211,7 @@ function doneText(s: PubState) {
 let watchView: ShowView | null = null;
 let lastConfetti = "";
 function watch(s: PubState, head: string) {
-  watchView ??= new ShowView($("#watch-box"));
+  watchView ??= new ShowView($("#watch-box"), { me });
   watchView.render(s);
   if ($("#watch-h").dataset.html !== head) {
     $("#watch-h").dataset.html = head;

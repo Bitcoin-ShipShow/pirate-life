@@ -77,6 +77,8 @@ function render(s: PubState) {
     panel(c ? `<img class="rs-belt big" src="/badges/belt.png" alt=""><h1 class="huge">CHAMPION</h1><div class="champ big">${face(s, c)}<b>${esc(nameOf(s, c))}</b></div><p class="bd-sub">wins ${fmt(s.settings.prizeSats)} sats and the Bitcoin Ship Show Hardcore Championship Belt</p>` : `<h1 class="huge">Pirate Life</h1><p class="bd-sub">Thanks for playing!</p>`);
     return banner(null);
   }
+  // before games 2 and 3 the boats / the beach show through behind the boxes
+  $("#bd-panel").classList.toggle("see", s.phase === "intro" && (s.stage === "canoe" || s.stage === "drunk"));
   if (s.phase === "intro") {
     const teams = s.stage === "toenail" ? s.toe?.teams : s.stage === "canoe" ? s.canoe?.teams : null;
     const rosters = teams

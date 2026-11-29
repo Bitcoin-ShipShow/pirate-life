@@ -5,7 +5,14 @@ import { SPEED } from "../shared/river.ts";
 import { SLICES } from "../shared/wheel.ts";
 import type { PubState } from "../shared/types.ts";
 import { serverNow } from "./net.ts";
-import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, riverFor, ToeScene, wheelNow, wheelSvg } from "./ui.ts";
+import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, nailLength, pic, riverFor, ToeScene, BeachScene, wheelNow, wheelSvg } from "./ui.ts";
+import { alive } from "../shared/types.ts";
+
+const BOATS_CAPTION = "The toenails are now your boats!";
+const BEACH_ALL = "Everyone ashore! Grab a stein… 🍺";
+const BEACH_ME = "This is your pirate. Get him drunk! 🍺";
+/** After game 2 the lanes show the sinking/landing for this long, then the beach film starts. */
+const BEACH_AFTER = 3200;
 
 export class ShowView {
   private s: PubState | null = null;
@@ -13,20 +20,34 @@ export class ShowView {
   private toe: ToeScene | null = null;
   private lanes: { ctx: CanvasRenderingContext2D; size: { w: number; h: number } }[] = [];
   private tables = new Map<string, HTMLElement>();
-
+  private beach: BeachScene | null = null;
   private base: string;
 
-  constructor(private box: HTMLElement) {
+  /** `me`: on a player's phone, the camera ends on their own pirate. */
+  constructor(private box: HTMLElement, private opts: { me?: string } = {}) {
     this.base = box.className;
   }
 
   render(s: PubState) {
     this.s = s;
-    const mode = s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk" ? s.stage : "";
+    // canoe intro = the boats bobbing (the end of the toenail film); drunk intro = the beach
+    const mode = s.stage === "toenail" ? "toenail" : s.stage === "canoe" ? (s.phase === "intro" ? "boats" : "canoe") : s.stage === "drunk" ? (s.phase === "intro" ? "beach" : "drunk") : "";
     if (mode !== this.mode) this.build(mode);
     if (mode === "toenail") this.toenail(s);
+    if (mode === "boats") this.toe!.playFilm(0, s.canoe!.teams.map((t) => ({ seeds: t.members, color: t.color })), { final: true });
+    if (mode === "beach") this.beach!.play(0, Object.keys(s.drunk!.drinkers), { final: true, focus: this.opts.me, captionMe: BEACH_ME });
     if (mode === "drunk") this.drunk(s);
-    if (mode === "canoe") this.canoeScores(s);
+    if (mode === "canoe") {
+      this.canoeScores(s);
+      // game 2 is over: the winners' canoe beaches and they hop out (a film over the river)
+      if (s.phase === "over" && s.result?.stage === "canoe") {
+        this.beach ??= new BeachScene(this.box);
+        this.beach.play(s.deadline + BEACH_AFTER, alive(s), { focus: this.opts.me, captionAll: BEACH_ALL, captionMe: BEACH_ME });
+      } else if (this.beach) {
+        this.beach.el.remove();
+        this.beach = null;
+      }
+    }
   }
 
   private build(mode: string) {
@@ -35,7 +56,10 @@ export class ShowView {
     this.toe = null;
     this.lanes = [];
     this.tables.clear();
+    this.beach = null;
     this.box.className = `${this.base} show-view sv-${mode || "none"}`;
+    if (mode === "boats") this.toe = new ToeScene(this.box, { words: false });
+    if (mode === "beach") this.beach = new BeachScene(this.box);
     if (mode === "toenail") {
       this.toe = new ToeScene(this.box);
       this.box.insertAdjacentHTML("beforeend", `<div class="sv-scores"><div class="sv-team t0"></div><div class="sv-team t1"></div></div>`);
@@ -78,7 +102,17 @@ export class ShowView {
   }
 
   private toenail(s: PubState) {
-    this.toe!.update(s);
+    const toe = s.toe!;
+    this.box.classList.toggle("filming", s.phase === "over");
+    if (s.phase === "over") {
+      // the film: nails snap off and become boats; the pirates still in hop aboard
+      const still = alive(s);
+      const crews = [0, 1].map((b) => ({ seeds: still.filter((_, i) => i % 2 === b) }));
+      this.toe!.playFilm(s.deadline, crews, { nailLens: toe.teams.map((t) => nailLength(t.score, toe.scale)), caption: BOATS_CAPTION });
+    } else {
+      this.toe!.stopFilm();
+      this.toe!.update(s);
+    }
     s.toe!.teams.forEach((t, i) => {
       const el = this.box.querySelector(`.sv-team.t${i}`) as HTMLElement;
       const top = t.words.slice(0, 1)[0];
