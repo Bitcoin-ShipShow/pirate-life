@@ -111,7 +111,7 @@ function warmBoard(s: PubState) {
   $("#bd-panel").classList.add("see");
   const w = s.warm!;
   banner(null);
-  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up</p><h1 class="huge">A question about our guest</h1><p class="bd-sub">Answer on your phone. No points, just for fun!</p>`);
+  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up · a question about our guest</p><div class="warm-board-q">${esc(w.question)}</div><p class="bd-sub">Answer on your device when the clock starts. No points, just for fun!</p>`);
   const who = w.correct.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("");
   const n = w.correct.length;
   panel(`<p class="pl-next">Warm-up</p><div class="warm-board-q">${esc(w.question)}</div>

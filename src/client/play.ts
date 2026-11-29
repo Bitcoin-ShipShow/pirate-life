@@ -186,7 +186,8 @@ function introText(s: PubState) {
   const ti = teamOf(s, me);
   const teams = s.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
   const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b></div>` : "";
-  return `<div class="card"><p class="pl-next">Next game</p><h1>${esc(STAGE_TITLE[s.stage])}</h1>${team}<p class="pl-howto">${HOW[s.stage] ?? ""}</p><p class="pl-wait">⏳ Get ready…</p></div>`;
+  const q = s.stage === "warmup" && s.warm ? `<div class="warm-q">${esc(s.warm.question)}</div>` : "";
+  return `<div class="card"><p class="pl-next">Next game</p><h1>${esc(STAGE_TITLE[s.stage])}</h1>${q}${team}<p class="pl-howto">${HOW[s.stage] ?? ""}</p><p class="pl-wait">⏳ Get ready…</p></div>`;
 }
 
 function resultText(s: PubState) {

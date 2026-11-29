@@ -165,3 +165,14 @@ test("no warm-up question: the show starts with Pirate's Toes", () => {
   g.next();
   assert.equal(g.s.stage, "toenail");
 });
+
+test("warm-up question survives a show reset", () => {
+  const { g } = setup(3);
+  g.setQuiz("Guest's favourite rum?", "Kraken");
+  g.next();
+  assert.equal(g.s.stage, "warmup");
+  g.resetShow();
+  g.next();
+  assert.equal(g.s.stage, "warmup", "after a reset the show starts with the warm-up again");
+  assert.equal(g.publicState().warm?.question, "Guest's favourite rum?");
+});

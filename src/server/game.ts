@@ -281,8 +281,10 @@ export class Game {
   /** Back to the lobby with the same players, all back in. */
   resetShow() {
     const players = this.s.players;
+    const quiz = this.s.quiz; // the warm-up question stays set: every reset starts with the warm-up again
     for (const p of Object.values(players)) delete p.out;
     this.s = this.fresh(players);
+    this.s.quiz = quiz;
     this.changed();
   }
 
