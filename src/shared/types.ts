@@ -196,8 +196,8 @@ export interface PubState {
 }
 
 export const TEAM_LOOKS = [
-  { color: "#e8574a", toe: "Left Toe", boat: "The Left Nail" },
-  { color: "#3aa0e8", toe: "Right Toe", boat: "The Right Nail" },
+  { color: "#e8574a", toe: "Team Left Toe", boat: "The Left Nail" },
+  { color: "#3aa0e8", toe: "Team Right Toe", boat: "The Right Nail" },
 ] as const;
 
 /** Players still in the show. */

@@ -10,7 +10,7 @@ import { alive } from "../shared/types.ts";
 
 const BOATS_CAPTION = "The toenails are now your boats!";
 const BEACH_ALL = "Everyone ashore! Grab a stein… 🍺";
-const BEACH_ME = "This is your pirate. Get him drunk! 🍺";
+const BEACH_ME = "This is your pirate. Get them drunk! 🍺";
 /** After game 2 the lanes show the sinking/landing for this long, then the beach film starts. */
 const BEACH_AFTER = 3200;
 
@@ -24,7 +24,8 @@ export class ShowView {
   private base: string;
 
   /** `me`: on a player's phone, the camera ends on their own pirate. */
-  constructor(private box: HTMLElement, private opts: { me?: string } = {}) {
+  /** `backdrop`: behind a phone's instructions (the whole pirate shows at the top for game 1). */
+  constructor(private box: HTMLElement, private opts: { me?: string; backdrop?: boolean } = {}) {
     this.base = box.className;
   }
 
@@ -64,7 +65,7 @@ export class ShowView {
     if (mode === "boats") this.toe = new ToeScene(this.box, { words: false });
     if (mode === "beach") this.beach = new BeachScene(this.box);
     if (mode === "toenail") {
-      this.toe = new ToeScene(this.box);
+      this.toe = new ToeScene(this.box, { words: !this.opts.backdrop, fit: this.opts.backdrop ? "top" : undefined });
       this.box.insertAdjacentHTML("beforeend", `<div class="sv-scores"><div class="sv-team t0"></div><div class="sv-team t1"></div></div>`);
     }
     if (mode === "canoe") {

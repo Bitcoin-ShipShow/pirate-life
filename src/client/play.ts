@@ -145,11 +145,11 @@ function render(s: PubState) {
 // before games 2 and 3: the boats / the beach (zoomed in on your pirate) behind the instructions
 let bgView: ShowView | null = null;
 function backdrop(s: PubState | null) {
-  const on = !!s && s.phase === "intro" && (s.stage === "canoe" || s.stage === "drunk");
+  const on = !!s && s.phase === "intro" && (s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk");
   $("#msg-bg").hidden = !on;
   document.body.classList.toggle("has-bg", on);
   if (!on) return;
-  bgView ??= new ShowView($("#msg-bg"), { me });
+  bgView ??= new ShowView($("#msg-bg"), { me, backdrop: true });
   bgView.render(s!);
 }
 
@@ -173,7 +173,7 @@ function face(s: PubState, pk: string) {
 }
 
 const HOW: Record<string, string> = {
-  toenail: `Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow. <b>The losing team is out.</b>`,
+  toenail: `Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.`,
   canoe: `Steer the boat with your team to pick up prizes on the river.`,
   drunk: `Stop your wheel to drink what it lands on. You can <b>DOUBLE</b> one drink. <b>First pirate to throw up wins!</b>`,
 };
@@ -181,8 +181,7 @@ const HOW: Record<string, string> = {
 function introText(s: PubState) {
   const ti = teamOf(s, me);
   const teams = s.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
-  const mates = s.stage === "toenail" && ti >= 0 && teams ? `<small>with ${teams[ti].members.filter((pk) => pk !== me).map((pk) => esc(nameOf(s, pk))).slice(0, 8).join(", ") || "just you"}</small>` : "";
-  const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b>${mates}</div>` : "";
+  const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b></div>` : "";
   return `<div class="card"><p class="pl-next">Next game</p><h1>${esc(STAGE_TITLE[s.stage])}</h1>${team}<p class="pl-howto">${HOW[s.stage] ?? ""}</p><p class="pl-wait">⏳ Get ready…</p></div>`;
 }
 
@@ -245,11 +244,12 @@ function toenail(s: PubState) {
   const ti = teamOf(s, me);
   const t = s.toe!.teams[ti];
   if (!t) return;
-  const chip = $("#toe-team");
-  chip.textContent = `${t.name} · ${fmt(t.score)}`;
-  chip.style.setProperty("--tc", t.color);
-  const other = s.toe!.teams[1 - ti];
-  chip.title = `${other.name}: ${fmt(other.score)}`;
+  // both teams' scores, yours marked
+  const html = s.toe!.teams.map((tm, i) => `<div class="ts${i === ti ? " mine" : ""}" style="--tc:${tm.color}"><span>${esc(tm.name)}${i === ti ? " (you)" : ""}</span><b>${fmt(tm.score)}</b></div>`).join("");
+  if ($("#toe-scores").dataset.html !== html) {
+    $("#toe-scores").dataset.html = html;
+    $("#toe-scores").innerHTML = html;
+  }
 }
 const wordInput = $("#word") as HTMLInputElement;
 $("#word-form").addEventListener("submit", async (e) => {
@@ -342,8 +342,8 @@ function drunk(s: PubState) {
   $("#me-total").textContent = `${d.total} / ${s.settings.drunkLimit} drinks`;
   if (localStop && localStop.spin !== d.spin.id - 1 && localStop.spin !== d.spin.id) localStop = null;
   const all = Object.entries(s.drunk!.drinkers).sort((a, b) => b[1].total - a[1].total);
+  // everyone's drinks, so you can see how close the others are to throwing up
   $("#drunk-lb").innerHTML = all
-    .slice(0, 6)
     .map(([pk, k]) => `<div class="lb-row${pk === me ? " me" : ""}">${face(s, pk)}<span>${esc(nameOf(s, pk))}</span><div class="meter sm"><i style="width:${drunkLevel(k.total, s.settings.drunkLimit) * 100}%"></i></div><b>${k.total}</b></div>`)
     .join("");
 }

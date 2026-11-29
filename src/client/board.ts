@@ -32,7 +32,7 @@ fit();
 
 const face = (s: PubState, pk: string) => `<img class="face" src="${esc(pic(s, pk))}" alt="" referrerpolicy="no-referrer">`;
 const HOW: Record<string, string> = {
-  toenail: "Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow.",
+  toenail: "Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.",
   canoe: "Steer your boat with your team to pick up prizes on the river!",
   drunk: "Stop the wheel to drink. First pirate to throw up is the champion!",
 };
@@ -78,7 +78,7 @@ function render(s: PubState) {
     return banner(null);
   }
   // before games 2 and 3 the boats / the beach show through behind the boxes
-  $("#bd-panel").classList.toggle("see", s.phase === "intro" && (s.stage === "canoe" || s.stage === "drunk"));
+  $("#bd-panel").classList.toggle("see", s.phase === "intro" && (s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk"));
   if (s.phase === "intro") {
     const teams = s.stage === "toenail" ? s.toe?.teams : s.stage === "canoe" ? s.canoe?.teams : null;
     const rosters = teams

@@ -161,7 +161,7 @@ export class ToeScene {
   private film: { start: number; final: boolean; key: string; myBoat: number } | null = null;
   private centers: { x: number; y: number; scale: number }[] | null = null;
 
-  constructor(box: HTMLElement, private opts: { words: boolean } = { words: true }) {
+  constructor(box: HTMLElement, private opts: { words: boolean; fit?: "top" } = { words: true }) {
     this.el = document.createElement("div");
     this.el.className = "toe-scene";
     this.el.innerHTML = uniqueIds(`
@@ -183,6 +183,8 @@ export class ToeScene {
       <div class="toe-floats"></div>`);
     box.append(this.el);
     this.svg = this.el.querySelector("svg")!;
+    // on a tall phone screen, show the whole pirate across the top instead of a narrow slice
+    if (opts.fit === "top") this.svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
     this.pirateImg = this.svg.querySelector("image.pirate")!;
     for (let i = 0; i < 5; i++) new Image().src = `/art/pirate-${i}.webp`; // all faces ready before they're needed
     this.sayEl = this.el.querySelector(".toe-say")!;

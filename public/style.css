@@ -438,3 +438,35 @@ body.has-bg .pl-msg .card { background: rgba(6, 23, 38, .78); }
 .bd-panel .champ-toe { height: 68%; right: -2%; bottom: 0; opacity: .4; }
 /* board lobby: keep the crew list clear of the QR code */
 body[data-stage="lobby"] .bd-panel .crew { max-width: 1180px; margin-right: 300px; }
+
+/* Pirate's Toes on phones: both teams' scores, big instructions */
+.toe-scores { display: flex; gap: 6px; flex: 1; }
+.toe-scores .ts { flex: 1; display: flex; flex-direction: column; align-items: center; background: color-mix(in srgb, var(--tc) 35%, rgba(6, 23, 38, .9)); border: 3px solid var(--tc); padding: 2px 6px; font: 700 14px Arial, sans-serif; }
+.toe-scores .ts.mine { box-shadow: 0 0 0 2px #ffd23f; }
+.toe-scores .ts b { font: 900 26px/1.1 "Arial Black", Arial, sans-serif; color: #fff; }
+.toe-call { text-align: center; font: 900 clamp(19px, 5.6vw, 28px)/1.2 Arial, sans-serif; color: #fff; background: rgba(6, 23, 38, .85); border: 3px solid var(--gold); padding: 10px 8px 4px; }
+.toe-call b { color: #ffd23f; }
+/* board: big team scores in Pirate's Toes */
+.sv-team { font-size: clamp(12px, 2.4vw, 44px); padding: .3em .9em; border-width: 5px; }
+.sv-team .sv-pts { font-size: 2.2em; }
+.sv-team small { display: none; }
+/* board: Toe Boats scores, big and in the team's colour */
+.sv-lane-h { font-size: clamp(18px, 3.4vw, 66px); text-align: center; border-top: 5px solid var(--gold); }
+.sv-lane.t0 .sv-lane-h { background: rgba(160, 40, 30, .9); }
+.sv-lane.t1 .sv-lane-h { background: rgba(25, 90, 150, .9); }
+.sv-lane-h b { color: #fff !important; }
+.sv-lane-h .sv-pts { font-size: 1.6em; color: #ffd23f; margin-left: .3em; }
+/* Grog Hut on phones: your pirate bigger, everyone's drinks readable */
+.drunk-me .drinker { width: 42%; max-width: 190px; }
+.lb-row { font-size: 17px; } .lb-row .face { width: 30px; height: 30px; } .lb-row b { font-size: 20px; min-width: 2ch; text-align: right; }
+.drunk-lb { max-height: 34vh; overflow-y: auto; }
+/* game-1 intro on phones: the pirate across the top of the screen */
+.msg-bg .toe-scene { background: #0c2033; }
+.msg-bg .toe-say, .msg-bg .toe-caption { display: none; }
+.msg-bg .sv-scores { display: none; }
+/* Grog Hut on phones: everything on one screen (your pirate, the wheel, STOP, everyone's drinks) */
+.pl-drunk { gap: 6px; }
+.pl-drunk .wheel-box { width: min(72vw, 30vh, 340px); }
+.pl-drunk .big-btn { padding: 10px 8px; font-size: 26px; }
+.pl-drunk .pl-how.small { font-size: 13px; }
+.drunk-lb { max-height: 24vh; }
