@@ -161,7 +161,7 @@ function msg(html: string) {
   show("msg");
 }
 
-const GAMES = `<ol class="pl-games"><li><b>Pirate's Toes</b> <span>teams type Bitcoin whitepaper words</span></li><li><b>Toe Boats</b> <span>teams steer down the river</span></li><li><b>Grog Hut</b> <span>first to throw up is champion</span></li></ol><p class="pl-small">Lose a game and you're out (you can still watch).</p>`;
+const GAMES = `<ol class="pl-games"><li><b>Pirate's Toes</b></li><li><b>Toe Boats</b></li><li><b>Grog Hut</b></li></ol><p class="pl-small">Lose a game and you're out (you can still watch).</p>`;
 
 function lobbyText(s: PubState) {
   const n = Object.keys(s.players).length;
