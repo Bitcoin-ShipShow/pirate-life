@@ -27,14 +27,25 @@ export function crewOf(seed: string) {
 export const crewImg = (seed: string) => `/art/crew-${crewOf(seed)}.webp`;
 export const crewHead = (seed: string) => `/art/head-${crewOf(seed)}.webp`;
 
-/** Where each painted crew pirate's mouth is (share of the picture's width and height). */
-const CREW_MOUTH: [number, number][] = [[0.58, 0.17], [0.53, 0.17], [0.54, 0.15], [0.5, 0.13], [0.55, 0.14], [0.58, 0.15], [0.54, 0.13], [0.53, 0.14]];
+/** Where each painted crew pirate's mouth is, as a share of his picture's width and height. */
+export const CREW_MOUTH: [number, number][] = [[0.59, 0.158], [0.525, 0.14], [0.56, 0.13], [0.53, 0.095], [0.57, 0.12], [0.54, 0.138], [0.51, 0.098], [0.515, 0.137]];
+/** Each crew picture's width ÷ height (public/art/crew-N.webp are 400 px tall). */
+const CREW_ASPECT = [214, 243, 233, 204, 228, 191, 207, 213].map((w) => w / 400);
+/** The table frame's width ÷ height (.drinker-fig); the picture sits in it bottom-centred. */
+const FIG_ASPECT = 0.55;
+/** The mouth as a share of the FRAME (allowing for how the picture fits in it). */
+export function mouthInFrame(crew: number): [number, number] {
+  const [mx, my] = CREW_MOUTH[crew - 1];
+  const a = CREW_ASPECT[crew - 1];
+  if (a < FIG_ASPECT) return [0.5 + (mx - 0.5) * (a / FIG_ASPECT), my]; // narrower: full height, centred
+  return [mx, 1 - (1 - my) * (FIG_ASPECT / a)]; // wider: full width, sitting on the bottom
+}
 
 /** A pirate at the drinking table (wobblier and greener as --lvl goes 0 → 1). The drink the wheel
  *  gave him appears at his mouth while he drinks it; if he's sick, it comes out of the same mouth. */
 export function drinkerSvg(seed: string) {
-  const [mx, my] = CREW_MOUTH[crewOf(seed) - 1];
-  return `<div class="drinker-fig" style="--mx:${mx};--my:${my}"><img class="drinker-img" src="${crewImg(seed)}" alt=""><span class="drinker-drink"></span><img class="drinker-spew" src="/art/vomit.webp" alt=""></div>`;
+  const [mx, my] = mouthInFrame(crewOf(seed));
+  return `<div class="drinker-fig" style="--mx:${mx.toFixed(4)};--my:${my.toFixed(4)}"><img class="drinker-img" src="${crewImg(seed)}" alt=""><span class="drinker-drink"></span><img class="drinker-spew" src="/art/vomit.webp" alt=""></div>`;
 }
 
 /** A painted crew pirate placed in a scene: feet at (0,0), `size` px tall. */

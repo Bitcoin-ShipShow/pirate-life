@@ -350,7 +350,7 @@ body.has-bg .pl-msg .card { background: rgba(12, 46, 74, .9); }
 .drinker.drinking .drinker-img, .drinker.glug .drinker-img { transform: rotate(-9deg) translateY(-2%); }
 .drinker-spew { position: absolute; left: 50%; top: 2%; width: 95%; opacity: 0; pointer-events: none; transform-origin: 0 20%; }
 .drinker.sick .drinker-spew { opacity: 1; animation: spew2 .5s ease-out infinite alternate; }
-@keyframes spew2 { from { transform: scale(.6) rotate(-8deg); } to { transform: scale(1.1) rotate(6deg); } }
+@keyframes spew2 { from { transform: scale(.55) rotate(-6deg); } to { transform: scale(1.05) rotate(5deg); } }
 .drinker.sick .drinker-fig::after { display: none; }
 /* backgrounds */
 body.play-page { background: #061726 url(/art/phone-bg.webp) center / cover fixed; }
@@ -413,7 +413,9 @@ body.has-bg .pl-msg .card { background: rgba(6, 23, 38, .78); }
 @keyframes sip { from { transform: rotate(-15deg) translateX(-10%); } to { transform: rotate(-60deg) translateX(8%); } }
 .drinker-drink { font-size: clamp(16px, 30cqw, 80px); }
 .drinker-fig { container-type: inline-size; }
-.drinker-spew { left: calc(var(--mx) * 100% - 4%); top: calc(var(--my) * 100% - 10%); width: 95%; transform-origin: 0 25%; }
+/* the splash's narrow tip (3.3% across, 63.7% down public/art/vomit.webp) sits exactly on the mouth:
+   the splash is 95% of the frame's width and square, and the frame is 0.55 as wide as it is tall */
+.drinker-spew { left: calc(var(--mx) * 100% - 3.3% * .95); top: calc(var(--my) * 100% - 63.7% * .95 * .55); width: 95%; transform-origin: 3.3% 63.7%; }
 .drinker.sick .drinker-drink { opacity: 0; }
 
 /* the champion: their pirate throwing up, the toenail pirate behind */
