@@ -140,6 +140,13 @@ export interface Crew {
   color?: string;
 }
 
+let sceneCount = 0;
+/** Make the gradient ids in a scene's SVG unique to this copy of the scene. */
+function uniqueIds(svg: string) {
+  const n = ++sceneCount;
+  return svg.replace(/id="([a-z]+)"/g, `id="$1-${n}"`).replace(/url\(#([a-z]+)\)/g, `url(#$1-${n})`);
+}
+
 export class ToeScene {
   readonly el: HTMLElement;
   private svg: SVGSVGElement;
@@ -163,7 +170,7 @@ export class ToeScene {
   constructor(box: HTMLElement, private opts: { words: boolean } = { words: true }) {
     this.el = document.createElement("div");
     this.el.className = "toe-scene";
-    this.el.innerHTML = `
+    this.el.innerHTML = uniqueIds(`
       <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="nailg" x1="0" x2="1"><stop offset="0" stop-color="#f3e7b0"/><stop offset=".55" stop-color="#e2cf86"/><stop offset="1" stop-color="#b89b4c"/></linearGradient>
@@ -203,7 +210,7 @@ export class ToeScene {
       </svg>
       <div class="toe-say"></div>
       <div class="toe-caption"></div>
-      <div class="toe-floats"></div>`;
+      <div class="toe-floats"></div>`);
     box.append(this.el);
     this.svg = this.el.querySelector("svg")!;
     this.faceG = this.svg.querySelector(".face")!;
@@ -212,12 +219,13 @@ export class ToeScene {
     this.floats = this.el.querySelector(".toe-floats")!;
     this.hopLayer = this.svg.querySelector(".hoppers")!;
     const ng = this.svg.querySelector(".nails")!;
+    const nailId = this.svg.querySelector('linearGradient[id^="nailg"]')!.id;
     for (const toe of TOES) {
       const g = document.createElementNS(SVGNS, "g");
       g.setAttribute("transform", `translate(${toe.x} ${toe.y})`);
       const spin = document.createElementNS(SVGNS, "g");
       const p = document.createElementNS(SVGNS, "path");
-      p.setAttribute("fill", "url(#nailg)");
+      p.setAttribute("fill", `url(#${nailId})`);
       p.setAttribute("stroke", "#7d6630");
       p.setAttribute("stroke-width", "3");
       p.setAttribute("stroke-linejoin", "round");
@@ -231,7 +239,7 @@ export class ToeScene {
     const rg = this.svg.querySelector(".rings")!;
     for (let i = 0; i < 2; i++) {
       const c = document.createElementNS(SVGNS, "g");
-      c.innerHTML = `<path class="hull" d="${CANOE_PATH}" fill="url(#nailg)" stroke="#7d6630" stroke-width="4"/>${CANOE_RIDGES}`;
+      c.innerHTML = `<path class="hull" d="${CANOE_PATH}" fill="url(#${nailId})" stroke="#7d6630" stroke-width="4"/>${CANOE_RIDGES}`;
       c.style.opacity = "0";
       cg.append(c);
       this.canoes.push(c);
@@ -486,7 +494,7 @@ export class BeachScene {
   constructor(box: HTMLElement) {
     this.el = document.createElement("div");
     this.el.className = "beach-scene";
-    this.el.innerHTML = `
+    this.el.innerHTML = uniqueIds(`
       <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ef"/><stop offset="1" stop-color="#f6d9a8"/></linearGradient>
@@ -505,7 +513,7 @@ export class BeachScene {
         <g class="bboat" transform="translate(${SHORE_BOAT.x} ${SHORE_BOAT.y}) rotate(-4)"><path d="${CANOE_PATH}" fill="url(#bnail)" stroke="#7d6630" stroke-width="4"/>${CANOE_RIDGES}</g>
         <g class="crew"></g>
       </svg>
-      <div class="toe-caption beach-caption"></div>`;
+      <div class="toe-caption beach-caption"></div>`);
     box.append(this.el);
     this.svg = this.el.querySelector("svg")!;
     this.caption = this.el.querySelector(".beach-caption")!;

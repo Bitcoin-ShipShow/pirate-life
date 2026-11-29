@@ -208,6 +208,15 @@ function doneText(s: PubState) {
 }
 
 // ───── watching (knocked out, or between games) ─────
+/** The picture must fit under the header on any screen (phones held sideways too), so its bottom,
+ *  where the captions are, is never cut off. */
+function fitWatch() {
+  const box = $("#watch-box");
+  const room = innerHeight - $("#watch-h").offsetHeight - 40;
+  const w = Math.max(200, Math.min(box.parentElement!.clientWidth - 20, room * 1.6));
+  box.style.width = `${Math.floor(w)}px`;
+}
+addEventListener("resize", () => document.body.dataset.screen === "watch" && fitWatch());
 let watchView: ShowView | null = null;
 let lastConfetti = "";
 function watch(s: PubState, head: string) {
@@ -218,6 +227,7 @@ function watch(s: PubState, head: string) {
     $("#watch-h").innerHTML = head;
   }
   show("watch");
+  fitWatch();
   const key = `${s.showId}:${s.result?.stage}`;
   if (s.phase === "over" && !s.players[me]?.out && lastConfetti !== key) {
     lastConfetti = key;
