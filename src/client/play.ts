@@ -131,6 +131,7 @@ function render(s: PubState) {
   const p = s.players[me];
   $("#claim").hidden = !(s.champion === me && (s.stage === "done" || (s.stage === "drunk" && s.phase === "over")));
   backdrop(p && !p.out && s.phase === "intro" ? s : null);
+  document.body.dataset.stage = s.stage; // (the lobby gets the harbour painting behind it)
   if (!p) return show("join");
   if (s.stage === "lobby") return msg(lobbyText(s));
   if (s.stage === "done") return msg(doneText(s));

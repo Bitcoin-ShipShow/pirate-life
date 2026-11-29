@@ -486,3 +486,7 @@ body[data-stage="lobby"] .bd-panel .crew { max-width: 1180px; margin-right: 300p
 .pl-drunk .wheel-box { width: min(66vw, 27vh, 320px); }
 .pl-drunk .drink-say { min-height: 1em; font-size: 20px; }
 .pl-drunk .pl-how.small { display: none; }
+
+/* the phone lobby (signed in, waiting for the show): the painted harbour at dusk */
+body.play-page[data-stage="lobby"][data-screen="msg"] { background: #061726 url(/art/lobby.webp) 8% center / cover fixed; }
+body.play-page[data-stage="lobby"][data-screen="msg"] .pl-msg { justify-content: flex-end; }
