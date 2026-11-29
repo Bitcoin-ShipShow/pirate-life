@@ -186,7 +186,7 @@ body[data-screen="watch"] [data-show="watch"] { display: flex; }
 
 /* Game 3 */
 .drunk-me { display: flex; align-items: center; gap: 10px; }
-.drunk-me .drinker { width: 40%; max-width: 170px; }
+.drunk-me .drinker { width: 30%; max-width: 120px; }
 .drunk-me .meter { flex: 1; }
 .meter { position: relative; height: 26px; background: var(--ink); border: 3px solid var(--gold); overflow: hidden; }
 .meter i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #d9a43c, #8bc34a 60%, #3fae3f); transition: width .3s; }
@@ -212,7 +212,7 @@ body[data-screen="watch"] [data-show="watch"] { display: flex; }
 
 /* a pirate at the table: wobblier and greener as --lvl goes 0 → 1 */
 .drinker { --lvl: 0; position: relative; display: flex; flex-direction: column; align-items: center; }
-.drinker-fig { position: relative; width: 100%; aspect-ratio: 200 / 240; transform-origin: 50% 100%; animation: sway calc(2.6s - var(--lvl) * 1.4s) ease-in-out infinite; --amp: calc(1deg + var(--lvl) * 16deg); }
+.drinker-fig { position: relative; width: 100%; aspect-ratio: 11 / 20; transform-origin: 50% 100%; animation: sway calc(2.6s - var(--lvl) * 1.4s) ease-in-out infinite; --amp: calc(1deg + var(--lvl) * 16deg); }
 @keyframes sway { 0%, 100% { transform: rotate(calc(var(--amp) * -1)); } 50% { transform: rotate(var(--amp)); } }
 .drinker-body { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drinker .green { opacity: calc(var(--lvl) * .7); mix-blend-mode: multiply; }
@@ -341,3 +341,20 @@ body.has-bg .pl-msg .card { background: rgba(12, 46, 74, .9); }
 
 /* captions are sized to the picture they sit on, not the whole screen */
 .toe-scene, .beach-scene { container-type: size; }
+
+/* ───── painted art ───── */
+/* the painted crew pirate at the table: greener and wobblier as he drinks */
+.drinker-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%;
+  filter: sepia(calc(var(--lvl) * .55)) hue-rotate(calc(var(--lvl) * 55deg)) saturate(calc(1 + var(--lvl) * .8)) drop-shadow(0 6px 6px rgba(0,0,0,.45));
+  transform-origin: 50% 100%; transition: transform .25s; }
+.drinker.drinking .drinker-img, .drinker.glug .drinker-img { transform: rotate(-9deg) translateY(-2%); }
+.drinker-spew { position: absolute; left: 50%; top: 2%; width: 95%; opacity: 0; pointer-events: none; transform-origin: 0 20%; }
+.drinker.sick .drinker-spew { opacity: 1; animation: spew2 .5s ease-out infinite alternate; }
+@keyframes spew2 { from { transform: scale(.6) rotate(-8deg); } to { transform: scale(1.1) rotate(6deg); } }
+.drinker.sick .drinker-fig::after { display: none; }
+/* backgrounds */
+body.play-page { background: #061726 url(/art/phone-bg.webp) center / cover fixed; }
+.sv-drunk { background: linear-gradient(rgba(10, 5, 2, .35), rgba(10, 5, 2, .55)), url(/art/tavern.webp) center / cover; }
+.bd-panel:not(.see) { background: linear-gradient(rgba(6, 23, 38, .55), rgba(6, 23, 38, .8)), url(/art/lobby.webp) center / cover; }
+.bd-panel:not(.see) .bd-sub, .bd-panel:not(.see) .pl-games { text-shadow: 0 2px 6px #000; }
+body[data-stage="lobby"] .bd-panel { background: linear-gradient(rgba(6, 23, 38, .25), rgba(6, 23, 38, .7) 70%), url(/art/lobby.webp) center / cover; }

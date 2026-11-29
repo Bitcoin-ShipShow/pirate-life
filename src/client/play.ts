@@ -5,7 +5,7 @@ import { KIND, STAGE_TITLE, teamOf, type PubState, type Stage } from "../shared/
 import { DRINK_MS, SLICES, sliceAt, STOP_AFTER_MS } from "../shared/wheel.ts";
 import { Conn, loadConfig, plain, SEAT, serverNow } from "./net.ts";
 import { extensionSigner, hasExtension, pendingConnect, restoreSigner, startNostrConnect, withTimeout, type Signer } from "./signer.ts";
-import { $, autoCanvas, boatNow, clockText, countdownLeft, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, pirateConfetti, riverFor, secondsLeft, toast, ToeScene, wheelNow, wheelSvg } from "./ui.ts";
+import { $, autoCanvas, boatNow, clockText, countdownLeft, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, pirateConfetti, riverFor, secondsLeft, toast, ToeScene, wheelNow, wheelSvg, crewHead } from "./ui.ts";
 import { ShowView } from "./views.ts";
 
 if (new URLSearchParams(location.search).has("reset")) {
@@ -301,7 +301,7 @@ function canoe(s: PubState) {
         const tt = st.canoe.teams[teamOf(st, me)];
         if (river && tt && lane!.size.w) {
           const running = st.phase === "play" && serverNow() >= st.goAt;
-          drawRiver(lane!.ctx, lane!.size.w, lane!.size.h, river, boatNow(river, tt.boat, st.canoe.simAt, running), new Set(tt.got), { color: tt.color, faces: tt.members.map((pk) => pic(st, pk)), t: time });
+          drawRiver(lane!.ctx, lane!.size.w, lane!.size.h, river, boatNow(river, tt.boat, st.canoe.simAt, running), new Set(tt.got), { color: tt.color, faces: tt.members.map((pk) => crewHead(pk)), t: time });
         }
       }
       requestAnimationFrame(loop);

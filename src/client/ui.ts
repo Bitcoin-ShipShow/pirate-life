@@ -105,17 +105,9 @@ export function drawRiver(
   const sy = (d: number) => boatY - (d - camD) * scale;
   const d0 = camD - (h - boatY) / scale - 4;
   const d1 = camD + boatY / scale + 4;
-  // banks
-  ctx.fillStyle = "#4e8a3a";
+  // the banks: painted jungle, fixed to the ground so it slides past as the boat sails
+  ctx.fillStyle = paintPattern(ctx, "/art/jungle.webp", 34 * scale, sx(0), sy(0)) ?? "#3f7a2f";
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#3f7a2f";
-  for (let d = Math.floor(d0 / 6) * 6; d < d1; d += 6) {
-    const k = Math.sin(d * 12.9898) * 43758.5453;
-    const r = k - Math.floor(k);
-    ctx.beginPath();
-    ctx.arc(sx(river.center(d) + (r < 0.5 ? -1 : 1) * (river.halfWidth(d) + 3 + r * 8)), sy(d), scale * (1 + r * 1.5), 0, Math.PI * 2);
-    ctx.fill();
-  }
   const left: [number, number][] = [];
   const right: [number, number][] = [];
   for (let d = d0; d <= d1; d += 1.5) {
@@ -124,7 +116,7 @@ export function drawRiver(
     right.push([sx(c + hw), sy(d)]);
   }
   // sand edge, then water
-  const poly = (pad: number, fill: string) => {
+  const poly = (pad: number, fill: string | CanvasPattern) => {
     ctx.beginPath();
     left.forEach(([x, y], i) => (i ? ctx.lineTo(x - pad, y) : ctx.moveTo(x - pad, y)));
     for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0] + pad, right[i][1]);
@@ -132,10 +124,12 @@ export function drawRiver(
     ctx.fillStyle = fill;
     ctx.fill();
   };
-  poly(scale * 1.2, "#d8c08a");
-  poly(0, "#2f86b8");
+  poly(scale * 1.3, "#d8c08a");
+  poly(scale * 0.5, "rgba(120,96,50,.35)");
+  // painted water, drifting gently downstream
+  poly(0, paintPattern(ctx, "/art/water.webp", 22 * scale, sx(0), sy(0) - (opts.t / 1000) * 1.5 * scale) ?? "#2f86b8");
   // ripples drifting downstream
-  ctx.strokeStyle = "rgba(200,235,255,.35)";
+  ctx.strokeStyle = "rgba(220,245,255,.22)";
   ctx.lineWidth = Math.max(1, scale * 0.12);
   for (let d = Math.floor(d0 / 5) * 5; d < d1; d += 5) {
     const c = river.center(d);
@@ -151,14 +145,27 @@ export function drawRiver(
   // the beach at the end of the race
   const run = river.length - 60; // where the clock runs out
   if (d1 > run) {
-    ctx.fillStyle = "#e9d49a";
-    ctx.fillRect(0, 0, w, sy(run + 6));
-    ctx.fillStyle = "#c9b070";
-    ctx.fillRect(0, sy(run + 6), w, scale * 0.6);
-    ctx.font = `${scale * 3}px "Pirata One", serif`;
-    ctx.fillStyle = "#6b4a1a";
+    // a sandy beach across the river's end, with a frothy waterline and a few palms
+    const yEdge = sy(run + 6);
+    const sand = ctx.createLinearGradient(0, yEdge - scale * 12, 0, yEdge);
+    sand.addColorStop(0, "#e2c27e");
+    sand.addColorStop(1, "#f1dca4");
+    ctx.fillStyle = sand;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(w, -10);
+    for (let x = w; x >= 0; x -= scale) ctx.lineTo(x, yEdge + Math.sin(x / (scale * 2.2) + opts.t / 500) * scale * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.lineWidth = scale * 0.45;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += scale) ctx.lineTo(x, yEdge + Math.sin(x / (scale * 2.2) + opts.t / 500) * scale * 0.35);
+    ctx.stroke();
+    ctx.font = `${scale * 4}px serif`;
     ctx.textAlign = "center";
-    ctx.fillText("🏝️ SHORE", w / 2, sy(run + 14));
+    ctx.textBaseline = "bottom";
+    for (const fx of [0.12, 0.3, 0.74, 0.9]) ctx.fillText("🌴", w * fx, yEdge - scale * (2 + 3 * ((fx * 7) % 1)));
   }
   // coins
   for (const k of river.coins) {
@@ -174,42 +181,20 @@ export function drawRiver(
     ctx.rotate(opts.sinking * 0.8);
     ctx.scale(1 - opts.sinking * 0.4, 1 - opts.sinking * 0.4);
   }
-  const L = BOAT_HALF_LENGTH * scale, W = 1.5 * scale;
+  const L = BOAT_HALF_LENGTH * scale * 1.25, W = L * 0.36;
+  const hull = img("/art/canoe-top.webp");
+  // a halo in the team's colour, so each team can find its boat at a glance
   ctx.beginPath();
-  ctx.moveTo(0, -L * 1.15);
-  ctx.bezierCurveTo(W * 1.3, -L * 0.6, W * 1.2, L * 0.8, 0, L);
-  ctx.bezierCurveTo(-W * 1.2, L * 0.8, -W * 1.3, -L * 0.6, 0, -L * 1.15);
-  const g = ctx.createLinearGradient(-W, 0, W, 0);
-  g.addColorStop(0, "#f3e7b0");
-  g.addColorStop(0.6, "#e2cf86");
-  g.addColorStop(1, "#a88b3e");
-  ctx.fillStyle = g;
+  ctx.ellipse(0, 0, W * 0.75, L * 1.02, 0, 0, Math.PI * 2);
+  ctx.fillStyle = opts.color + "55";
   ctx.fill();
-  ctx.lineWidth = Math.max(2, scale * 0.18);
-  ctx.strokeStyle = opts.color;
-  ctx.stroke();
-  // nail ridges
-  ctx.strokeStyle = "rgba(125,102,48,.45)";
-  ctx.lineWidth = 1;
-  for (const f of [-0.4, 0, 0.4]) {
-    ctx.beginPath();
-    ctx.moveTo(f * W, -L * 0.8);
-    ctx.lineTo(f * W * 0.8, L * 0.7);
-    ctx.stroke();
-  }
+  if (hull.complete && hull.naturalWidth) ctx.drawImage(hull, -W, -L, W * 2, L * 2);
   const n = Math.min(opts.faces.length, 8);
-  const fr = Math.min(W * 0.55, (L * 1.6) / Math.max(1, n));
+  const fr = Math.min(W * 0.42, (L * 1.25) / Math.max(1, n));
   for (let i = 0; i < n; i++) {
-    const y = -L * 0.75 + ((i + 0.5) * (L * 1.55)) / n;
+    const y = -L * 0.62 + ((i + 0.5) * (L * 1.24)) / n;
     const im = img(opts.faces[i]);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, y, fr, 0, Math.PI * 2);
-    ctx.fillStyle = "#123";
-    ctx.fill();
-    ctx.clip();
     if (im.complete && im.naturalWidth) ctx.drawImage(im, -fr, y - fr, fr * 2, fr * 2);
-    ctx.restore();
   }
   ctx.restore();
   if (opts.sinking) {
@@ -222,6 +207,20 @@ export function drawRiver(
   }
 }
 
+/** A painted picture as a repeating pattern, `size` px per tile, its corner at (ox, oy) on screen. */
+const patterns = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasPattern>>();
+function paintPattern(ctx: CanvasRenderingContext2D, src: string, size: number, ox: number, oy: number) {
+  const im = img(src);
+  if (!im.complete || !im.naturalWidth) return null;
+  let m = patterns.get(ctx);
+  if (!m) patterns.set(ctx, (m = new Map()));
+  let p = m.get(src);
+  if (!p) m.set(src, (p = ctx.createPattern(im, "repeat")!));
+  const k = size / im.naturalWidth;
+  p.setTransform(new DOMMatrix().translate(ox % size, oy % size).scale(k));
+  return p;
+}
+
 function drawCoin(ctx: CanvasRenderingContext2D, k: Coin, x: number, y: number, scale: number, t: number) {
   const bob = Math.sin(t / 300 + k.id) * scale * 0.15;
   const r = scale * (k.kind === "bitcoin" ? 1.25 : 1.1);
@@ -231,27 +230,14 @@ function drawCoin(ctx: CanvasRenderingContext2D, k: Coin, x: number, y: number, 
   ctx.beginPath();
   ctx.ellipse(0, r * 0.5, r * 1.2, r * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (k.kind === "bitcoin") {
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#f7931a";
-    ctx.fill();
-    ctx.lineWidth = r * 0.15;
-    ctx.strokeStyle = "#ffd27a";
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.font = `bold ${r * 1.3}px Arial, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("₿", 0, r * 0.06);
-  } else {
-    const im = img(k.kind === "chest" ? "/art/chest.webp" : "/art/rum.webp");
+  {
+    const im = img(k.kind === "bitcoin" ? "/art/coin.webp" : k.kind === "chest" ? "/art/chest.webp" : "/art/rum.webp");
     if (im.complete && im.naturalWidth) ctx.drawImage(im, -r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
     else {
       ctx.font = `${r * 1.8}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(k.kind === "chest" ? "💰" : "🍾", 0, 0);
+      ctx.fillText(k.kind === "bitcoin" ? "₿" : k.kind === "chest" ? "💰" : "🍾", 0, 0);
     }
   }
   ctx.restore();
@@ -319,4 +305,4 @@ export function drunkLevel(total: number, limit: number) {
   return Math.max(0, Math.min(1, total / Math.max(1, limit)));
 }
 
-export { nailPath, nailLength, ToeScene, BeachScene, pirateFigure, drinkerSvg } from "./scenes.ts";
+export { nailPath, nailLength, ToeScene, BeachScene, drinkerSvg, crewOf, crewImg, crewHead } from "./scenes.ts";

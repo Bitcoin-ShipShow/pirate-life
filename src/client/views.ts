@@ -5,7 +5,7 @@ import { SPEED } from "../shared/river.ts";
 import { SLICES } from "../shared/wheel.ts";
 import type { PubState } from "../shared/types.ts";
 import { serverNow } from "./net.ts";
-import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, nailLength, pic, riverFor, ToeScene, BeachScene, wheelNow, wheelSvg } from "./ui.ts";
+import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, nailLength, pic, riverFor, ToeScene, BeachScene, wheelNow, wheelSvg, crewHead } from "./ui.ts";
 import { alive } from "../shared/types.ts";
 
 const BOATS_CAPTION = "The toenails are now your boats!";
@@ -142,7 +142,7 @@ export class ShowView {
       if (over && s.result!.winner === i) b.d = Math.min(river.length - 54, b.d + (since / 1000) * SPEED * 0.8);
       drawRiver(lane.ctx, lane.size.w, lane.size.h, river, b, new Set(team.got), {
         color: team.color,
-        faces: team.members.map((pk) => pic(s, pk)),
+        faces: team.members.map((pk) => crewHead(pk)),
         t,
         sinking: over && s.result!.winner !== i ? Math.min(1, since / 2500) : 0,
       });
