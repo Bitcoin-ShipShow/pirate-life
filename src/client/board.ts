@@ -3,7 +3,7 @@
 
 import { STAGE_TITLE, type PubState } from "../shared/types.ts";
 import { Conn, loadConfig } from "./net.ts";
-import { $, clockText, countdownLeft, esc, fmt, nameOf, pic, pirateConfetti, secondsLeft } from "./ui.ts";
+import { $, championScene, clockText, countdownLeft, esc, fmt, nameOf, pic, pirateConfetti, secondsLeft } from "./ui.ts";
 import { ShowView } from "./views.ts";
 
 const cfg = await loadConfig();
@@ -33,8 +33,8 @@ fit();
 const face = (s: PubState, pk: string) => `<img class="face" src="${esc(pic(s, pk))}" alt="" referrerpolicy="no-referrer">`;
 const HOW: Record<string, string> = {
   toenail: "Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow.",
-  canoe: "Everyone steers the canoe with their own slider. Grab 🍾 rum (1), 💰 treasure (3), <b class='btc'>₿</b> bitcoin (5)!",
-  drunk: "Stop the wheel to drink. Big drinks have thin slices. Double one drink, once. First pirate to throw up is the champion!",
+  canoe: "Steer your boat with your team to pick up prizes on the river!",
+  drunk: "Stop the wheel to drink. First pirate to throw up is the champion!",
 };
 let confettiFor = "";
 
@@ -64,7 +64,7 @@ function render(s: PubState) {
   if (s.stage === "lobby") {
     const pks = Object.keys(s.players);
     panel(`<h1 class="pl-logo huge">Pirate Life</h1><p class="bd-sub">Three games. One champion. ${fmt(s.settings.prizeSats)} sats and the Championship Belt.</p>
-      <ol class="pl-games big"><li><b>Grow the Pirate's Toenail</b></li><li><b>Toenail Canoes</b></li><li><b>Get the Pirate Drunk</b></li></ol>
+      <ol class="pl-games big"><li><b>Pirate's Toes</b></li><li><b>Toe Boats</b></li><li><b>Grog Hut</b></li></ol>
       <div class="crew">${pks.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div><p class="bd-sub">${pks.length} pirate${pks.length === 1 ? "" : "s"} aboard</p>`);
     return banner(null);
   }
@@ -74,7 +74,7 @@ function render(s: PubState) {
       confettiFor = `${s.showId}:done`;
       pirateConfetti(70);
     }
-    panel(c ? `<img class="rs-belt big" src="/badges/belt.png" alt=""><h1 class="huge">CHAMPION</h1><div class="champ big">${face(s, c)}<b>${esc(nameOf(s, c))}</b></div><p class="bd-sub">wins ${fmt(s.settings.prizeSats)} sats and the Bitcoin Ship Show Hardcore Championship Belt</p>` : `<h1 class="huge">Pirate Life</h1><p class="bd-sub">Thanks for playing!</p>`);
+    panel(c ? championScene(c, `<img class="rs-belt big" src="/badges/belt.png" alt=""><h1 class="huge">CHAMPION</h1><div class="champ-name">${esc(nameOf(s, c))}</div><p class="bd-sub">wins ${fmt(s.settings.prizeSats)} sats and the Bitcoin Ship Show Hardcore Championship Belt</p>`) : `<h1 class="huge">Pirate Life</h1><p class="bd-sub">Thanks for playing!</p>`);
     return banner(null);
   }
   // before games 2 and 3 the boats / the beach show through behind the boxes

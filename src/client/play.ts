@@ -5,7 +5,7 @@ import { KIND, STAGE_TITLE, teamOf, type PubState, type Stage } from "../shared/
 import { DRINK_MS, SLICES, sliceAt, STOP_AFTER_MS } from "../shared/wheel.ts";
 import { Conn, loadConfig, plain, SEAT, serverNow } from "./net.ts";
 import { extensionSigner, hasExtension, pendingConnect, restoreSigner, startNostrConnect, withTimeout, type Signer } from "./signer.ts";
-import { $, autoCanvas, boatNow, clockText, countdownLeft, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, pirateConfetti, riverFor, secondsLeft, toast, ToeScene, wheelNow, wheelSvg, crewHead } from "./ui.ts";
+import { $, autoCanvas, boatNow, clockText, countdownLeft, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, pirateConfetti, riverFor, secondsLeft, toast, ToeScene, wheelNow, wheelSvg, crewHead, championScene } from "./ui.ts";
 import { ShowView } from "./views.ts";
 
 if (new URLSearchParams(location.search).has("reset")) {
@@ -161,7 +161,7 @@ function msg(html: string) {
   show("msg");
 }
 
-const GAMES = `<ol class="pl-games"><li><b>Grow the Pirate's Toenail</b> <span>teams type Bitcoin whitepaper words</span></li><li><b>Toenail Canoes</b> <span>teams steer down the river</span></li><li><b>Get the Pirate Drunk</b> <span>first to throw up is champion</span></li></ol><p class="muted small">Lose a game and you're out (you can still watch).</p>`;
+const GAMES = `<ol class="pl-games"><li><b>Pirate's Toes</b> <span>teams type Bitcoin whitepaper words</span></li><li><b>Toe Boats</b> <span>teams steer down the river</span></li><li><b>Grog Hut</b> <span>first to throw up is champion</span></li></ol><p class="pl-small">Lose a game and you're out (you can still watch).</p>`;
 
 function lobbyText(s: PubState) {
   const n = Object.keys(s.players).length;
@@ -174,14 +174,15 @@ function face(s: PubState, pk: string) {
 
 const HOW: Record<string, string> = {
   toenail: `Typing words from the <b>Bitcoin whitepaper</b> makes the pirate's toenails grow. <b>The losing team is out.</b>`,
-  canoe: `Your team shares one toenail canoe. <b>Everyone</b> steers with their own slider, and the boat follows the whole team. Work together to grab 🍾 rum (1), 💰 treasure (3) and <b class="btc">₿</b> bitcoin (5). The team with the most loot makes it ashore. <b>The other boat sinks.</b>`,
-  drunk: `Every pirate for himself. Stop your wheel to drink what it lands on: big drinks have thin slices. Once in the game you can <b>DOUBLE</b> a drink while he's drinking it. <b>The first pirate to throw up is the champion!</b>`,
+  canoe: `Steer the boat with your team to pick up prizes on the river.`,
+  drunk: `Stop your wheel to drink what it lands on. You can <b>DOUBLE</b> one drink. <b>First pirate to throw up wins!</b>`,
 };
 
 function introText(s: PubState) {
   const ti = teamOf(s, me);
   const teams = s.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
-  const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b><small>with ${teams[ti].members.filter((pk) => pk !== me).map((pk) => esc(nameOf(s, pk))).slice(0, 8).join(", ") || "just you"}</small></div>` : "";
+  const mates = s.stage === "toenail" && ti >= 0 && teams ? `<small>with ${teams[ti].members.filter((pk) => pk !== me).map((pk) => esc(nameOf(s, pk))).slice(0, 8).join(", ") || "just you"}</small>` : "";
+  const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b>${mates}</div>` : "";
   return `<div class="card"><p class="pl-next">Next game</p><h1>${esc(STAGE_TITLE[s.stage])}</h1>${team}<p class="pl-howto">${HOW[s.stage] ?? ""}</p><p class="pl-wait">⏳ Get ready…</p></div>`;
 }
 
@@ -196,15 +197,15 @@ function resultText(s: PubState) {
 }
 
 function outText(s: PubState, why: Stage | "late") {
-  const head = s.settings.knockouts === false && why === "late" ? "Practice mode: you'll be in the next game." : why === "late" ? "You joined after the show started, so you're watching this one." : why === "drunk" ? "Good drinking, pirate!" : `Your team lost <b>${esc(STAGE_TITLE[why])}</b>. You're out, but stay and watch!`;
-  const now = s.phase === "over" && s.result ? ` <span class="muted">· ${esc(STAGE_TITLE[s.result.stage])} is over</span>` : s.phase === "intro" ? ` <span class="muted">· next: ${esc(STAGE_TITLE[s.stage])}</span>` : "";
-  return `${head}${now}`;
+  if (why === "late") return s.settings.knockouts === false ? "Practice mode: you'll be in the next game." : "You joined after the show started, so you're watching.";
+  if (why === "drunk") return `<div class="elim"><b>GOOD DRINKING, PIRATE!</b><span>You didn't throw up first. You're in the audience now.</span></div>`;
+  return `<div class="elim"><b>YOU'RE ELIMINATED</b><span>…but you're in the audience now. Enjoy the show!</span></div>`;
 }
 
 function doneText(s: PubState) {
   const c = s.champion;
   if (!c) return `<div class="card"><h1>Pirate Life</h1><p>The show is over. Thanks for playing!</p></div>`;
-  return `<div class="card center"><img class="rs-belt" src="/badges/belt.png" alt=""><h1>${c === me ? "YOU ARE THE CHAMPION!" : "Our champion"}</h1><div class="champ">${face(s, c)}<b>${esc(nameOf(s, c))}</b></div><p class="muted">Thanks for playing Pirate Life!</p></div>`;
+  return championScene(c, `<div class="card center"><img class="rs-belt" src="/badges/belt.png" alt=""><h1>${c === me ? "YOU ARE THE CHAMPION!" : "Our champion"}</h1><div class="champ-name">${esc(nameOf(s, c))}</div><p class="pl-small">Thanks for playing Pirate Life!</p></div>`);
 }
 
 // ───── watching (knocked out, or between games) ─────
@@ -331,6 +332,12 @@ function drunk(s: PubState) {
   }
   const lvl = drunkLevel(d.total, s.settings.drunkLimit);
   $("#me-pirate").style.setProperty("--lvl", lvl.toFixed(3));
+  // the drink he's drinking right now, at his mouth
+  if (d.last) {
+    const sl = SLICES[d.last.slice];
+    const drink = $("#me-pirate .drinker-drink");
+    if (drink) drink.textContent = d.last.doubled ? sl.emoji + sl.emoji : sl.emoji;
+  }
   $("#me-meter").style.width = `${lvl * 100}%`;
   $("#me-total").textContent = `${d.total} / ${s.settings.drunkLimit} drinks`;
   if (localStop && localStop.spin !== d.spin.id - 1 && localStop.spin !== d.spin.id) localStop = null;

@@ -27,9 +27,14 @@ export function crewOf(seed: string) {
 export const crewImg = (seed: string) => `/art/crew-${crewOf(seed)}.webp`;
 export const crewHead = (seed: string) => `/art/head-${crewOf(seed)}.webp`;
 
-/** A pirate at the drinking table (wobblier and greener as --lvl goes 0 → 1). */
+/** Where each painted crew pirate's mouth is (share of the picture's width and height). */
+const CREW_MOUTH: [number, number][] = [[0.58, 0.17], [0.53, 0.17], [0.54, 0.15], [0.5, 0.13], [0.55, 0.14], [0.58, 0.15], [0.54, 0.13], [0.53, 0.14]];
+
+/** A pirate at the drinking table (wobblier and greener as --lvl goes 0 → 1). The drink the wheel
+ *  gave him appears at his mouth while he drinks it; if he's sick, it comes out of the same mouth. */
 export function drinkerSvg(seed: string) {
-  return `<div class="drinker-fig"><img class="drinker-img" src="${crewImg(seed)}" alt=""><img class="drinker-spew" src="/art/vomit.webp" alt=""></div>`;
+  const [mx, my] = CREW_MOUTH[crewOf(seed) - 1];
+  return `<div class="drinker-fig" style="--mx:${mx};--my:${my}"><img class="drinker-img" src="${crewImg(seed)}" alt=""><span class="drinker-drink"></span><img class="drinker-spew" src="/art/vomit.webp" alt=""></div>`;
 }
 
 /** A painted crew pirate placed in a scene: feet at (0,0), `size` px tall. */
@@ -46,16 +51,17 @@ function miniPirate(seed: string, size: number) {
 // 1600×900 window of it. The painted pirate (public/art/pirate-0..4.webp, one per face) sits on
 // the dock's planks (at y 762), scaled to PIRATE.s.
 const SEA = { w: 2600, h: 1462 };
-const PIRATE = { x: 439, y: 43, s: 0.85, w: 849, h: 890 };
-/** Each big toe's painted nail, in the pirate picture: its middle and its bottom edge. */
-const PAINTED_NAILS = [
-  { x: 105.5, y: 580, dir: -1 },
-  { x: 747, y: 581, dir: 1 },
+const PIRATE = { x: 449, y: 43, s: 0.85, w: 826, h: 890 };
+/** Inside each big toe, in the pirate picture (we see the soles, so the nails are on the far side).
+ *  A nail starts here, hidden behind the toe (public/art/pirate-feet.webp is drawn over it), and
+ *  grows up past the toe tip (~30 px above). */
+const BIG_TOES = [
+  { x: 130, y: 550, dir: -1 },
+  { x: 708, y: 552, dir: 1 },
 ];
-/** Where each growing nail starts (scene px): the bottom of the painted nail, so it covers it. */
-const TOES = PAINTED_NAILS.map((n) => ({ x: PIRATE.x + n.x * PIRATE.s, y: PIRATE.y + n.y * PIRATE.s, dir: n.dir }));
-/** As wide as the painted nails. */
-const NAIL_W = 37;
+const TOES = BIG_TOES.map((n) => ({ x: PIRATE.x + n.x * PIRATE.s, y: PIRATE.y + n.y * PIRATE.s, dir: n.dir }));
+/** About two-thirds of the big toe's width. */
+const NAIL_W = 36;
 const NAIL_MAX = 1500;
 
 /** The pirate's face: 0 calm … 4 screaming. */
@@ -86,7 +92,7 @@ export function nailPath(len: number, dir: number) {
 }
 
 export function nailLength(score: number, scale: number) {
-  return 34 + (NAIL_MAX - 34) * (1 - Math.exp(-score / Math.max(1, scale))); // 34 = the painted nail
+  return 34 + (NAIL_MAX - 34) * (1 - Math.exp(-score / Math.max(1, scale))); // 34: just peeking over the toe tip
 }
 
 const CANOE_SIDE_H = 236; // public/art/canoe-side.webp is 700×394
@@ -141,7 +147,7 @@ export class ToeScene {
   private lens = [30, 30];
   private target = [30, 30];
   private faceLevel = -1;
-  private film: { start: number; final: boolean; key: string } | null = null;
+  private film: { start: number; final: boolean; key: string; myBoat: number } | null = null;
   private centers: { x: number; y: number; scale: number }[] | null = null;
 
   constructor(box: HTMLElement, private opts: { words: boolean } = { words: true }) {
@@ -159,6 +165,7 @@ export class ToeScene {
         <g class="canoes"></g>
         <g class="rings"></g>
         <g class="nails"></g>
+        <image class="feet" href="/art/pirate-feet.webp" x="${PIRATE.x}" y="${PIRATE.y}" width="${PIRATE.w * PIRATE.s}" height="${PIRATE.h * PIRATE.s}"/>
       </svg>
       <div class="toe-say"></div>
       <div class="toe-caption"></div>
@@ -245,10 +252,10 @@ export class ToeScene {
    * and the crews hop in. `final` jumps straight to the last frame (the background before game 2).
    * `nailLens` are the nails' lengths when they snapped (from the scores).
    */
-  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; caption?: string } = {}) {
-    const key = `${start}:${opts.final}:${crews.map((c) => c.seeds.join(",") + c.color).join("|")}`;
+  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; caption?: string; myBoat?: number } = {}) {
+    const key = `${start}:${opts.final}:${opts.myBoat}:${crews.map((c) => c.seeds.join(",") + c.color).join("|")}`;
     if (this.film?.key === key) return;
-    this.film = { start, final: !!opts.final, key };
+    this.film = { start, final: !!opts.final, key, myBoat: opts.myBoat ?? -1 };
     if (opts.nailLens) this.lens = [...opts.nailLens];
     this.target = [...this.lens];
     for (let i = 0; i < 2; i++) this.nails[i].setAttribute("d", nailPath(this.lens[i], TOES[i].dir));
@@ -425,7 +432,9 @@ export class ToeScene {
     } else {
       const u = ease(clamp((e - LAND - 300) / 900));
       // (the last frame sits lower, so the boats show under the next game's instructions)
-      this.cam(lerp(1905, 1730, u), lerp(780, this.film.final ? 700 : 760, u), lerp(1150, 1260, u));
+      // (on a phone, before game 2: your own boat, high up so the instructions don't cover it)
+      if (this.film.final && this.film.myBoat >= 0) this.cam(BOATS[this.film.myBoat].x, 1060, 1260);
+      else this.cam(lerp(1905, 1730, u), lerp(780, this.film.final ? 700 : 760, u), lerp(1150, 1260, u));
     }
     this.caption.classList.toggle("on", !!this.caption.textContent && e > LAND + 500);
   }
@@ -537,6 +546,8 @@ export class BeachScene {
         rot = Math.sin(t * 1.6 + i) * 3; // a happy sway
       }
       c.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)}) scale(${s.toFixed(3)})`);
+      // on your phone the others wander off once everyone's ashore, leaving just your pirate
+      if (this.film.focus) c.g.style.opacity = c.seed === this.film.focus ? "1" : String(1 - clamp((e - (B_START + n * B_GAP + B_HOP + 200)) / 900));
       c.g.classList.toggle("has-mug", mug);
     });
     // the camera: the whole beach, then in on the line of pirates, or right in on your own pirate
@@ -544,7 +555,7 @@ export class BeachScene {
     const u = ease(clamp((e - allOut) / 1400));
     const me = this.crew.find((c) => c.seed === this.film.focus);
     let to = { x: 1000, y: this.film.final ? 600 : 700, w: Math.max(900, Math.min(1500, n * 120 + 400)) };
-    if (me) to = { x: me.spot.x, y: me.spot.y - 125 * me.spot.s, w: 520 };
+    if (me) to = { x: me.spot.x, y: me.spot.y - 40 * me.spot.s, w: 760 };
     this.cam(lerp(800, to.x, u), lerp(450, to.y, u), lerp(1600, to.w, u));
     this.caption.classList.toggle("on", !!this.caption.textContent && e > allOut + 1200);
   }

@@ -52,12 +52,12 @@ token ? void unlock() : locked();
 const conn = new Conn(cfg, (s) => render(s));
 
 function nextLabel(s: PubState) {
-  if (s.stage === "lobby") return "▶ Start the show: Toenail teams";
+  if (s.stage === "lobby") return "▶ Start the show: Pirate's Toes teams";
   if (s.stage === "done") return "Show over";
   if (s.phase === "intro") return `▶ GO! Start ${STAGE_TITLE[s.stage]}`;
   if (s.phase === "play") return "■ End this game now";
   if (s.stage === "drunk") return "▶ Crown the champion";
-  return s.stage === "toenail" ? "▶ Next: Canoe teams" : "▶ Next: Get the Pirate Drunk";
+  return s.stage === "toenail" ? "▶ Next: Toe Boats teams" : "▶ Next: Grog Hut";
 }
 
 let settingsFilled = false;

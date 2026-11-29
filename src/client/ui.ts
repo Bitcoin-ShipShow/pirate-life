@@ -306,3 +306,9 @@ export function drunkLevel(total: number, limit: number) {
 }
 
 export { nailPath, nailLength, ToeScene, BeachScene, drinkerSvg, crewOf, crewImg, crewHead } from "./scenes.ts";
+import { drinkerSvg } from "./scenes.ts";
+
+/** The champion's screen: their own pirate, green and throwing up, with the toenail pirate behind. */
+export function championScene(pk: string, inner: string) {
+  return `<div class="champ-scene"><img class="champ-toe" src="/art/pirate-4.webp" alt=""><div class="drinker sick champ-drinker" style="--lvl:1">${drinkerSvg(pk)}</div><div class="champ-words">${inner}</div></div>`;
+}

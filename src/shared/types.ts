@@ -24,9 +24,9 @@ export type Phase = "intro" | "play" | "over";
 export const STAGES: Stage[] = ["toenail", "canoe", "drunk"];
 export const STAGE_TITLE: Record<Stage, string> = {
   lobby: "Pirate Life",
-  toenail: "Grow the Pirate's Toenail",
-  canoe: "Toenail Canoes",
-  drunk: "Get the Pirate Drunk",
+  toenail: "Pirate's Toes",
+  canoe: "Toe Boats",
+  drunk: "Grog Hut",
   done: "Pirate Life",
 };
 

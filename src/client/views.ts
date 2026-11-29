@@ -34,7 +34,10 @@ export class ShowView {
     const mode = s.stage === "toenail" ? "toenail" : s.stage === "canoe" ? (s.phase === "intro" ? "boats" : "canoe") : s.stage === "drunk" ? (s.phase === "intro" ? "beach" : "drunk") : "";
     if (mode !== this.mode) this.build(mode);
     if (mode === "toenail") this.toenail(s);
-    if (mode === "boats") this.toe!.playFilm(0, s.canoe!.teams.map((t) => ({ seeds: t.members, color: t.color })), { final: true });
+    if (mode === "boats") {
+      const mine = this.opts.me ? s.canoe!.teams.findIndex((t) => t.members.includes(this.opts.me!)) : -1;
+      this.toe!.playFilm(0, s.canoe!.teams.map((t) => ({ seeds: t.members, color: t.color })), { final: true, myBoat: this.opts.me ? Math.max(0, mine) : undefined });
+    }
     if (mode === "beach") this.beach!.play(0, Object.keys(s.drunk!.drinkers), { final: true, focus: this.opts.me, captionMe: BEACH_ME });
     if (mode === "drunk") this.drunk(s);
     if (mode === "canoe") {
@@ -177,6 +180,7 @@ export class ShowView {
         pop.dataset.key = key;
         const sl = SLICES[k.last.slice];
         pop.innerHTML = `${sl.emoji} ${k.last.doubled ? "<b>DOUBLE!</b> " : ""}+${k.last.got}`;
+        (el.querySelector(".drinker-drink") as HTMLElement).textContent = k.last.doubled ? sl.emoji + sl.emoji : sl.emoji;
         pop.classList.remove("on");
         void pop.offsetWidth;
         pop.classList.add("on");

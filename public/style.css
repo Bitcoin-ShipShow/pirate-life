@@ -358,3 +358,81 @@ body.play-page { background: #061726 url(/art/phone-bg.webp) center / cover fixe
 .bd-panel:not(.see) { background: linear-gradient(rgba(6, 23, 38, .55), rgba(6, 23, 38, .8)), url(/art/lobby.webp) center / cover; }
 .bd-panel:not(.see) .bd-sub, .bd-panel:not(.see) .pl-games { text-shadow: 0 2px 6px #000; }
 body[data-stage="lobby"] .bd-panel { background: linear-gradient(rgba(6, 23, 38, .25), rgba(6, 23, 38, .7) 70%), url(/art/lobby.webp) center / cover; }
+
+/* ───── big, readable text over the paintings ───── */
+.pl-msg { min-height: 100dvh; justify-content: center; padding: 14px; max-width: 640px; }
+.pl-msg .card { background: rgba(6, 23, 38, .84); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); border: 4px solid var(--gold); padding: 20px 18px; font-size: 21px; }
+.pl-msg h1 { font-size: 3em; margin-bottom: .25em; }
+.pl-msg .pl-logo { font-size: 3.4em; }
+.pl-next { font-size: 18px; }
+.pl-howto { font-size: 24px; line-height: 1.4; }
+.team-big { font-size: 24px; padding: 14px 16px; }
+.team-big b { font-size: 1.5em; }
+.pl-wait { font-size: 22px; }
+.pl-games { font-size: 21px; } .pl-games span { font-size: .85em; }
+.pl-small { font: 16px Arial, sans-serif; color: var(--parch-dk); }
+.me-line { font-size: 22px; }
+/* the boats / your pirate fill the whole screen; the instructions sit in front, at the bottom */
+.msg-bg { position: fixed; inset: 0; height: auto; z-index: 0; }
+body.has-bg .pl-msg { position: relative; z-index: 1; justify-content: flex-end; padding-top: 14px; }
+body.has-bg .pl-msg .card { background: rgba(6, 23, 38, .78); }
+/* eliminated */
+.elim { text-align: center; }
+.elim b { display: block; font: 900 clamp(30px, 9vw, 56px)/1.05 "Arial Black", Arial, sans-serif; color: #ff6b5a; text-shadow: 0 3px 0 #000; letter-spacing: .02em; }
+.elim span { display: block; font: 700 clamp(18px, 5vw, 26px)/1.3 Arial, sans-serif; color: #fff; margin-top: 6px; }
+.watch-h:has(.elim) { background: rgba(60, 10, 10, .88); border-color: #ff6b5a; padding: 16px; }
+/* the boat race on phones: big scores, big steering prompt */
+.pl-canoe .pl-score { font: 900 26px Arial, sans-serif; } .pl-canoe .pl-score b { font-size: 1.4em; }
+.pl-canoe .team-chip { font-size: 20px; }
+.steer-call { text-align: center; font: 900 clamp(20px, 6vw, 30px)/1.1 "Arial Black", Arial, sans-serif; color: #ffd23f; text-shadow: 0 3px 0 #000; background: rgba(6, 23, 38, .8); border: 3px solid var(--gold); padding: 10px 8px 4px; }
+.steer-arrow { display: block; font-size: 1.6em; line-height: 1; animation: steer-bob .8s ease-in-out infinite; }
+@keyframes steer-bob { 50% { transform: translateY(8px); } }
+/* boat race on the board: big team scores */
+.sv-lane-h { font-size: clamp(16px, 2.6vw, 52px); padding: .25em .6em; background: rgba(6, 23, 38, .85); }
+.sv-lane-h .sv-pts { font-size: 1.5em; }
+/* board: next-game screens with big text in boxes */
+.bd-panel { gap: 18px; }
+.bd-panel h1.huge { font-size: 150px; text-shadow: 0 6px 0 #000, 0 0 40px #000; margin: 0; }
+.bd-panel .pl-next { font-size: 34px; color: #fff; text-shadow: 0 2px 4px #000; }
+.bd-sub { font-size: 46px; line-height: 1.3; background: rgba(6, 23, 38, .82); border: 4px solid var(--gold); padding: 16px 30px; color: #fff; }
+.roster { font-size: 32px; background: color-mix(in srgb, var(--tc) 30%, rgba(6, 23, 38, .88)); }
+.roster h2 { font-size: 64px; }
+.roster .face { width: 48px; height: 48px; }
+.crew { font-size: 32px; background: rgba(6, 23, 38, .82); border: 4px solid var(--gold); padding: 14px 24px; }
+.crew .face { width: 52px; height: 52px; }
+.pl-games.big { font-size: 52px; background: rgba(6, 23, 38, .8); border: 4px solid var(--gold); padding: 16px 40px 16px 80px; }
+.bd-panel.see { padding-top: 100px; }
+.bd-panel.see h1.huge { font-size: 120px; }
+.bd-panel.see .bd-sub { font-size: 42px; }
+.bd-panel.see .roster { font-size: 28px; }
+.bd-banner { font-size: 64px; }
+
+/* the drink the wheel gave him, at his mouth, tipping in while he drinks */
+.drinker-drink { position: absolute; left: calc(var(--mx) * 100% - 26%); top: calc(var(--my) * 100% - 6%); font-size: calc(var(--fig-w, 100px) * .3); line-height: 1; opacity: 0; transform-origin: 80% 20%; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.drinker.drinking .drinker-drink, .drinker.glug .drinker-drink { opacity: 1; animation: sip .5s ease-in-out infinite alternate; }
+@keyframes sip { from { transform: rotate(-15deg) translateX(-10%); } to { transform: rotate(-60deg) translateX(8%); } }
+.drinker-drink { font-size: clamp(16px, 30cqw, 80px); }
+.drinker-fig { container-type: inline-size; }
+.drinker-spew { left: calc(var(--mx) * 100% - 4%); top: calc(var(--my) * 100% - 10%); width: 95%; transform-origin: 0 25%; }
+.drinker.sick .drinker-drink { opacity: 0; }
+
+/* the champion: their pirate throwing up, the toenail pirate behind */
+.champ-scene { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.champ-toe { position: absolute; right: -4%; bottom: 0; height: 92%; opacity: .55; filter: saturate(.8); pointer-events: none; }
+.champ-drinker { width: min(34vh, 300px); z-index: 1; }
+.champ-words { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.champ-name { font: 900 clamp(30px, 8vw, 54px)/1.1 "Arial Black", Arial, sans-serif; color: #ffd23f; text-shadow: 0 3px 0 #000; text-align: center; }
+.bd-panel .champ-scene { height: 100%; flex-direction: row; justify-content: center; gap: 40px; }
+.bd-panel .champ-drinker { width: 420px; }
+.bd-panel .champ-toe { height: 80%; right: 2%; }
+.bd-panel .champ-words { width: auto; max-width: 900px; }
+.bd-panel .champ-name { font-size: 110px; }
+.pl-msg .champ-drinker { margin-bottom: -10px; }
+
+/* phone champion: a smaller pirate so the words fit */
+.pl-msg .champ-drinker { width: min(26vh, 200px); }
+.pl-msg .champ-toe { height: 55%; top: 0; bottom: auto; right: -12%; opacity: .45; }
+/* board champion: the toenail pirate further back */
+.bd-panel .champ-toe { height: 68%; right: -2%; bottom: 0; opacity: .4; }
+/* board lobby: keep the crew list clear of the QR code */
+body[data-stage="lobby"] .bd-panel .crew { max-width: 1180px; margin-right: 300px; }
