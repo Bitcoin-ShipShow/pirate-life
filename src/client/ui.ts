@@ -522,16 +522,42 @@ export function wheelNow(d: { spin: { startAt: number; w0: number; a0: number; p
   return wheelAngle(d.spin, now - d.spin.startAt);
 }
 
-/** A pirate at the table: the player's face on a pirate body that gets wobblier and greener. */
-export function drinkerSvg(picture: string, color: string) {
+/** A pirate at the table: a drawn pirate (not the player's picture) that gets wobblier and greener.
+ *  `seed` (the player's key) picks his skin, beard, hat and coat, so every pirate looks a bit different. */
+export function drinkerSvg(seed: string) {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pick = <T,>(a: T[]) => a[(h = (h * 1103515245 + 12345) >>> 0) % a.length];
+  const skin = pick(["#f2c29a", "#e0a878", "#c48552", "#8d5a34", "#6b4026"]);
+  const beard = pick(["#3b2a1e", "#8a3b1a", "#cfc8b8", "#1a1a1a", "#b5651d", "#5a3a22"]);
+  const coat = pick(["#2c3e66", "#6b1f1f", "#2f5a2f", "#4a2f66", "#7a5a1a"]);
+  const hat = pick(["tricorn", "bandana", "tricorn", "bicorn"]);
+  const hatColor = pick(["#1d1d24", "#6b1f1f", "#1f3b6b", "#2b2b2b"]);
+  const patch = pick([-1, 1, 0]);
+  const hatSvg =
+    hat === "bandana"
+      ? `<path d="M48 58 Q100 8 152 58 Q100 44 48 58 Z" fill="${hatColor === "#1d1d24" ? "#c0392b" : hatColor}"/><path d="M150 56 l22 10 l-18 8 Z" fill="${hatColor === "#1d1d24" ? "#c0392b" : hatColor}"/><circle cx="80" cy="40" r="4" fill="#fff"/><circle cx="112" cy="34" r="4" fill="#fff"/>`
+      : hat === "bicorn"
+        ? `<path d="M30 54 Q100 -10 170 54 Q100 34 30 54 Z" fill="${hatColor}"/><circle cx="100" cy="30" r="9" fill="#f1e6c8"/>`
+        : `<path d="M34 56 Q100 -6 166 56 Q140 40 100 44 Q60 40 34 56 Z" fill="${hatColor}"/><path d="M44 54 Q100 34 156 54" stroke="#d9ae3c" stroke-width="4" fill="none"/><circle cx="100" cy="26" r="8" fill="#f1e6c8"/>`;
+  const eye = (x: number) => (patch * 22 + 100 === x ? `<circle cx="${x}" cy="76" r="11" fill="#1d1d24"/>` : `<g class="eye"><circle cx="${x}" cy="76" r="9" fill="#fff" stroke="#2b1a10" stroke-width="2"/><circle class="pupil" cx="${x}" cy="77" r="4.5" fill="#2b1a10"/><path class="lid" d="M${x - 10} 70 Q${x} 64 ${x + 10} 70 L${x + 10} 76 L${x - 10} 76 Z" fill="${skin}"/><path class="x" d="M${x - 6} 70 l12 12 M${x + 6} 70 l-12 12" stroke="#2b1a10" stroke-width="3"/></g>`);
   return `<div class="drinker-fig">
     <svg viewBox="0 0 200 240" class="drinker-body">
-      <path d="M40 240 L52 150 Q100 120 148 150 L160 240 Z" fill="${color}"/>
-      <path d="M70 150 L100 200 L130 150" fill="none" stroke="#f1e6c8" stroke-width="6"/>
+      <path d="M40 240 L52 150 Q100 122 148 150 L160 240 Z" fill="${coat}"/>
+      <path d="M72 150 L100 196 L128 150" fill="none" stroke="#f1e6c8" stroke-width="6"/>
+      <g class="head">
+        <ellipse cx="100" cy="84" rx="50" ry="54" fill="${skin}"/>
+        <path d="M52 92 Q56 150 100 152 Q144 150 148 92 Q130 118 100 118 Q70 118 52 92 Z" fill="${beard}"/>
+        <ellipse class="green" cx="100" cy="92" rx="50" ry="58" fill="#5fbf2a"/>
+        <ellipse class="cheek" cx="72" cy="96" rx="11" ry="7" fill="#e0505a"/><ellipse class="cheek" cx="128" cy="96" rx="11" ry="7" fill="#e0505a"/>
+        ${patch ? `<path d="M52 60 L148 ${patch < 0 ? 84 : 60}" stroke="#1d1d24" stroke-width="4"/>` : ""}
+        ${eye(78)}${eye(122)}
+        <ellipse cx="100" cy="94" rx="9" ry="12" fill="${skin}" stroke="#00000033" stroke-width="2"/>
+        <path class="mouth" d="M84 116 Q100 126 116 116" stroke="#2b1a10" stroke-width="4" fill="none" stroke-linecap="round"/>
+        ${hatSvg}
+      </g>
       <g class="mug"><rect x="138" y="128" width="34" height="42" rx="4" fill="#c8892f" stroke="#5a3a1a" stroke-width="3"/><path d="M172 138 q14 4 0 22" fill="none" stroke="#5a3a1a" stroke-width="5"/><ellipse cx="155" cy="128" rx="18" ry="7" fill="#fff8e0"/></g>
     </svg>
-    <div class="drinker-head"><img src="${esc(picture)}" alt="" referrerpolicy="no-referrer"><span class="green"></span><span class="hat"></span></div>
-    <div class="hic"></div>
   </div>`;
 }
 

@@ -215,14 +215,16 @@ body[data-screen="watch"] [data-show="watch"] { display: flex; }
 .drinker-fig { position: relative; width: 100%; aspect-ratio: 200 / 240; transform-origin: 50% 100%; animation: sway calc(2.6s - var(--lvl) * 1.4s) ease-in-out infinite; --amp: calc(1deg + var(--lvl) * 16deg); }
 @keyframes sway { 0%, 100% { transform: rotate(calc(var(--amp) * -1)); } 50% { transform: rotate(var(--amp)); } }
 .drinker-body { position: absolute; inset: 0; width: 100%; height: 100%; }
-.drinker-head { position: absolute; left: 22%; top: 4%; width: 56%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px var(--ink); background: var(--ink); }
-.drinker-head img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.drinker-head .green { position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, #7cd34a, #3d8a1e); mix-blend-mode: multiply; opacity: calc(var(--lvl) * .85); }
-.drinker-head .hat { position: absolute; left: -10%; right: -10%; top: -12%; height: 30%; background: #1d1d24; border-radius: 50% 50% 10% 10%; }
+.drinker .green { opacity: calc(var(--lvl) * .7); mix-blend-mode: multiply; }
+.drinker .cheek { opacity: calc(.15 + var(--lvl) * .8); }
+.drinker .eye .x { display: none; }
+.drinker .eye .lid { transform: translateY(calc(var(--lvl) * 6px)); transform-box: fill-box; }
+.drinker.sick .eye > :not(.x), .drinker.sick .eye .lid { display: none; } .drinker.sick .eye .x { display: inline; }
+.drinker .head { transform-box: fill-box; transform-origin: 50% 100%; }
 .drinker .mug { transform-box: fill-box; transform-origin: 0% 100%; }
 .drinker-fig .mug { transition: transform .2s; }
 .drinker.drinking .mug, .drinker.glug .mug { transform: translate(-40px, -70px) rotate(-60deg); }
-.drinker.drinking .drinker-head, .drinker.glug .drinker-head { animation: gulp .35s ease-in-out infinite; }
+.drinker.drinking .head, .drinker.glug .head { animation: gulp .35s ease-in-out infinite; }
 @keyframes gulp { 50% { transform: translateY(3px) scale(1.03, .97); } }
 .drinker .hic { position: absolute; right: 0; top: 0; font-size: 18px; opacity: 0; }
 .drinker.sick .drinker-fig { animation: retch .35s ease-in-out infinite; }
@@ -306,3 +308,9 @@ body:not([data-stage="lobby"]) .bd-join { left: 16px; top: 16px; bottom: auto; o
 body[data-screen="join"] [data-show="join"] { display: block; }
 .host-check { display: flex !important; align-items: center; gap: 8px; grid-column: 1 / -1; }
 .host-check input { width: auto; }
+
+/* audience view of the drinking: each pirate with his own wheel */
+.dk-row { display: flex; align-items: center; width: 100%; gap: 2%; }
+.dk-row .drinker-fig { width: 52%; flex: none; }
+.dk-wheel { flex: 1; min-width: 0; }
+.sv-table .drinker-fig { width: 52%; }

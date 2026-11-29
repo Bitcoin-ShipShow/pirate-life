@@ -5,7 +5,7 @@ import { SPEED } from "../shared/river.ts";
 import { SLICES } from "../shared/wheel.ts";
 import type { PubState } from "../shared/types.ts";
 import { serverNow } from "./net.ts";
-import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, riverFor, ToeScene } from "./ui.ts";
+import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, riverFor, ToeScene, wheelNow, wheelSvg } from "./ui.ts";
 
 export class ShowView {
   private s: PubState | null = null;
@@ -56,7 +56,25 @@ export class ShowView {
       };
       requestAnimationFrame(loop);
     }
-    if (mode === "drunk") this.box.insertAdjacentHTML("beforeend", `<div class="sv-table"></div>`);
+    if (mode === "drunk") {
+      this.box.insertAdjacentHTML("beforeend", `<div class="sv-table"></div>`);
+      // every pirate's wheel turns live, so the audience sees each stop
+      const spin = () => {
+        if (this.mode !== "drunk" || !this.box.isConnected) return;
+        const d = this.s?.drunk;
+        if (d) {
+          const live = this.s!.phase === "play";
+          for (const [pk, el] of this.tables) {
+            const k = d.drinkers[pk];
+            const disc = el.querySelector(".wheel-disc") as SVGGElement | null;
+            if (k && disc) disc.style.transform = `rotate(${live ? wheelNow(k) : (k.last?.angle ?? wheelNow(k))}deg)`;
+            el.classList.toggle("drinking", live && serverNow() < k?.spin.startAt);
+          }
+        }
+        requestAnimationFrame(spin);
+      };
+      requestAnimationFrame(spin);
+    }
   }
 
   private toenail(s: PubState) {
@@ -108,7 +126,7 @@ export class ShowView {
       if (!el) {
         el = document.createElement("div");
         el.className = "drinker";
-        el.innerHTML = `${drinkerSvg(pic(s, pk), "#2c3e66")}<div class="dk-name">${esc(nameOf(s, pk))}</div><div class="meter"><i></i><span></span></div><div class="dk-pop"></div>`;
+        el.innerHTML = `<div class="dk-row">${drinkerSvg(pk)}<div class="dk-wheel">${wheelSvg()}</div></div><div class="dk-name">${esc(nameOf(s, pk))}</div><div class="meter"><i></i><span></span></div><div class="dk-pop"></div>`;
         table.append(el);
         this.tables.set(pk, el);
       }

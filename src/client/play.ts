@@ -302,10 +302,10 @@ function drunk(s: PubState) {
   show("drunk");
   const d = s.drunk!.drinkers[me];
   if (!d) return;
-  const key = `${s.showId}:${pic(s, me)}`;
+  const key = s.showId;
   if (meBuilt !== key) {
     meBuilt = key;
-    $("#me-pirate").innerHTML = drinkerSvg(pic(s, me), "#2c3e66");
+    $("#me-pirate").innerHTML = drinkerSvg(me);
   }
   const lvl = drunkLevel(d.total, s.settings.drunkLimit);
   $("#me-pirate").style.setProperty("--lvl", lvl.toFixed(3));
