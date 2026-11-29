@@ -32,7 +32,7 @@ export class ShowView {
   render(s: PubState) {
     this.s = s;
     // canoe intro = the boats bobbing (the end of the toenail film); drunk intro = the beach
-    const mode = s.stage === "toenail" ? "toenail" : s.stage === "canoe" ? (s.phase === "intro" ? "boats" : "canoe") : s.stage === "drunk" ? (s.phase === "intro" ? "beach" : "drunk") : "";
+    const mode = s.stage === "warmup" ? "warmup" : s.stage === "toenail" ? "toenail" : s.stage === "canoe" ? (s.phase === "intro" ? "boats" : "canoe") : s.stage === "drunk" ? (s.phase === "intro" ? "beach" : "drunk") : "";
     if (mode !== this.mode) this.build(mode);
     if (mode === "toenail") this.toenail(s);
     if (mode === "boats") {
@@ -63,6 +63,7 @@ export class ShowView {
     this.beach = null;
     this.box.className = `${this.base} show-view sv-${mode || "none"}`;
     if (mode === "boats") this.toe = new ToeScene(this.box, { words: false });
+    if (mode === "warmup") this.toe = new ToeScene(this.box, { words: false, fit: this.opts.backdrop ? "top" : undefined });
     if (mode === "beach") this.beach = new BeachScene(this.box);
     if (mode === "toenail") {
       this.toe = new ToeScene(this.box, { words: !this.opts.backdrop, fit: this.opts.backdrop ? "top" : undefined });

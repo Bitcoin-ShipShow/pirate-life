@@ -79,6 +79,7 @@ function render(s: PubState) {
   }
   // before games 2 and 3 the boats / the beach show through behind the boxes
   $("#bd-panel").classList.toggle("see", s.phase === "intro" && (s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk"));
+  if (s.stage === "warmup") return warmBoard(s);
   if (s.phase === "intro") {
     const teams = s.stage === "toenail" ? s.toe?.teams : s.stage === "canoe" ? s.canoe?.teams : null;
     const rosters = teams
@@ -103,6 +104,20 @@ function render(s: PubState) {
       banner(`<b style="color:${w.color}">${esc(w.name)}</b> ${verb}! <small>${fmt(r.scores![r.winner!])} to ${fmt(r.scores![1 - r.winner!])} · ${esc(l.name)} is out</small>`);
     }
   } else banner(null);
+}
+
+/** The warm-up on the broadcast screen: the question big, who got it, then the answer. */
+function warmBoard(s: PubState) {
+  $("#bd-panel").classList.add("see");
+  const w = s.warm!;
+  banner(null);
+  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up</p><h1 class="huge">A question about our guest</h1><p class="bd-sub">Answer on your phone. No points, just for fun!</p>`);
+  const who = w.correct.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("");
+  const n = w.correct.length;
+  panel(`<p class="pl-next">Warm-up</p><div class="warm-board-q">${esc(w.question)}</div>
+    ${s.phase === "over" ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : ""}
+    <div class="warm-board-count">✅ ${n} pirate${n === 1 ? "" : "s"} got it${s.phase === "play" ? "" : "!"}</div>
+    ${n ? `<div class="crew">${who}</div>` : ""}`);
 }
 
 setInterval(() => {

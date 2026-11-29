@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { checkWord } from "./words.ts";
 import { River, COIN_POINTS, rng } from "../shared/river.ts";
 import { DRINK_MS, MAX_LAG_MS, newMotion, SLICES, sliceAt, STOP_AFTER_MS, wheelAngle } from "../shared/wheel.ts";
-import { DEFAULT_SETTINGS, STAGES, TEAM_LOOKS, type CanoeState, type DrunkState, type Phase, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState } from "../shared/types.ts";
+import { DEFAULT_SETTINGS, STAGES, TEAM_LOOKS, type CanoeState, type DrunkState, type Phase, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState, type WarmState } from "../shared/types.ts";
 
 export class GameError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -45,6 +45,9 @@ interface Saved {
   deadline: number;
   settings: Settings;
   players: Record<string, Player>;
+  /** The warm-up question and its answer(s), set by the host. The answer stays here (private). */
+  quiz?: { question: string; answer: string };
+  warm?: WarmState & { tried: string[] };
   toe?: ToeState;
   canoe?: CanoeState;
   drunk?: DrunkState;
@@ -183,12 +186,13 @@ export class Game {
   next() {
     const { stage, phase } = this.s;
     if (stage === "done") throw new GameError("The show is over. Reset it to play again.");
-    if (stage === "lobby") return this.openStage("toenail");
+    if (stage === "lobby") return this.openStage(this.s.quiz?.question ? "warmup" : "toenail");
     if (phase === "intro") return this.go();
     if (phase === "play") return this.endNow();
     // over: on to the next game (or straight to the end if only one pirate is left)
     const left = this.alive();
     const i = STAGES.indexOf(stage);
+    if (stage === "warmup") return this.openStage("toenail");
     if (stage === "drunk" || left.length < 2) return this.crown(left.length === 1 ? left[0] : this.s.champion);
     return this.openStage(STAGES[i + 1]);
   }
@@ -205,6 +209,7 @@ export class Game {
     this.s.goAt = 0;
     this.s.deadline = 0;
     this.s.result = undefined;
+    this.s.warm = undefined;
     this.s.toe = undefined;
     this.s.canoe = undefined;
     this.s.drunk = undefined;
@@ -212,7 +217,10 @@ export class Game {
     this.lastWord.clear();
     const shuffled = shuffle(left, this.random);
     const split = (): [string[], string[]] => [shuffled.filter((_, i) => i % 2 === 0), shuffled.filter((_, i) => i % 2 === 1)];
-    if (stage === "toenail") {
+    if (stage === "warmup") {
+      if (!this.s.quiz?.question) throw new GameError("Set a warm-up question on the host page first");
+      this.s.warm = { question: this.s.quiz.question, correct: [], answered: 0, tried: [] };
+    } else if (stage === "toenail") {
       const [a, b] = split();
       const team = (i: 0 | 1, members: string[]) => ({ name: TEAM_LOOKS[i].toe, color: TEAM_LOOKS[i].color, members, raw: 0, score: 0, words: [] });
       this.s.toe = { teams: [team(0, a), team(1, b)], feed: [], scored: {}, scale: 90 * Math.max(a.length, b.length) };
@@ -248,7 +256,7 @@ export class Game {
     const now = this.now();
     this.s.phase = "play";
     this.s.goAt = now + st.countdownSeconds * 1000;
-    const secs = this.s.stage === "toenail" ? st.toenailSeconds : this.s.stage === "canoe" ? st.canoeSeconds : st.drunkMaxSeconds;
+    const secs = this.s.stage === "warmup" ? st.warmupSeconds : this.s.stage === "toenail" ? st.toenailSeconds : this.s.stage === "canoe" ? st.canoeSeconds : st.drunkMaxSeconds;
     this.s.deadline = this.s.goAt + secs * 1000;
     if (this.s.canoe) {
       this.s.canoe.simAt = this.s.goAt;
@@ -289,6 +297,7 @@ export class Game {
     num("drunkMaxSeconds", 15, 600);
     num("countdownSeconds", 0, 10);
     num("prizeSats", 0, 10_000_000);
+    num("warmupSeconds", 5, 120);
     if (typeof patch.knockouts === "boolean") st.knockouts = patch.knockouts;
     if (typeof patch.title === "string" && patch.title.trim()) st.title = patch.title.trim().slice(0, 60);
     this.changed();
@@ -330,7 +339,11 @@ export class Game {
     this.s.phase = "over";
     this.s.deadline = Math.min(this.s.deadline, now);
     let result: StageResult;
-    if (stage === "toenail" || stage === "canoe") {
+    if (stage === "warmup") {
+      // no points, nobody out: just show the answer
+      if (this.s.warm) this.s.warm.answer = this.s.quiz?.answer.split("/")[0].trim();
+      result = { stage, out: [], reason };
+    } else if (stage === "toenail" || stage === "canoe") {
       const teams = stage === "toenail" ? this.s.toe!.teams : this.s.canoe!.teams;
       const scores = teams.map((t) => t.score);
       const winner = scores[0] === scores[1] ? (this.random() < 0.5 ? 0 : 1) : scores[0] > scores[1] ? 0 : 1;
@@ -369,6 +382,38 @@ export class Game {
     const p = this.s.players[pk];
     if (!p) throw new GameError("Join first");
     if (p.out) throw new GameError("You're watching this one from the shore");
+  }
+
+  // ───── Warm-up ─────
+
+  /** The host sets the warm-up question and its answer (several right answers: separate with "/"). */
+  setQuiz(question: string, answer: string) {
+    const q = String(question ?? "").trim().slice(0, 300), a = String(answer ?? "").trim().slice(0, 200);
+    if (q && !a) throw new GameError("Give the answer too");
+    this.s.quiz = q ? { question: q, answer: a } : undefined;
+    this.changed();
+  }
+
+  answer(pk: string, raw: string): Result {
+    if (this.s.stage !== "warmup" || !this.s.warm) throw new GameError("That game isn't on");
+    if (this.s.phase !== "play") throw new GameError("Wait for the start");
+    if (this.now() < this.s.goAt) throw new GameError("Not yet: 3, 2, 1…");
+    if (!this.s.players[pk]) throw new GameError("Join first");
+    const w = this.s.warm;
+    if (w.correct.includes(pk)) return { ok: true, message: "right: You already got it!" };
+    const now = this.now();
+    if (now - (this.lastWord.get(pk) ?? 0) < 400) throw new GameError("Slow down");
+    this.lastWord.set(pk, now);
+    const text = String(raw ?? "").slice(0, 200);
+    if (!normAnswer(text)) return { ok: false, message: "empty: Type an answer" };
+    if (!w.tried.includes(pk)) {
+      w.tried.push(pk);
+      w.answered = w.tried.length;
+    }
+    const right = (this.s.quiz?.answer ?? "").split("/").map(normAnswer).filter(Boolean).includes(normAnswer(text));
+    if (right) w.correct.push(pk);
+    this.changed();
+    return right ? { ok: true, message: "right: You got it!" } : { ok: false, message: "wrong: Not quite, try again" };
   }
 
   // ───── Game 1: toenail words ─────
@@ -519,6 +564,7 @@ export class Game {
       toe: s.toe,
       canoe: s.canoe,
       drunk: s.drunk,
+      warm: s.warm ? { question: s.warm.question, correct: s.warm.correct, answered: s.warm.answered, ...(s.warm.answer ? { answer: s.warm.answer } : {}) } : undefined,
       result: s.result,
       results: s.results,
       champion: s.champion,
@@ -531,8 +577,20 @@ export class Game {
 
   /** For the host page only. */
   secrets() {
-    return { payouts: this.s.payouts };
+    return { payouts: this.s.payouts, quiz: this.s.quiz ?? null };
   }
+}
+
+/** "The Bitcoin  Magazine!" -> "bitcoin magazine" (for comparing answers). */
+function normAnswer(s: string) {
+  return String(s ?? "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/^\s*(the|a|an)\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function cleanName(raw: string) {

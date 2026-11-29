@@ -130,14 +130,16 @@ function render(s: PubState) {
   document.querySelectorAll(".prize-sats").forEach((el) => (el.textContent = fmt(s.settings.prizeSats)));
   const p = s.players[me];
   $("#claim").hidden = !(s.champion === me && (s.stage === "done" || (s.stage === "drunk" && s.phase === "over")));
-  backdrop(p && !p.out && s.phase === "intro" ? s : null);
+  backdrop(p && (!p.out || s.stage === "warmup") && (s.phase === "intro" || s.stage === "warmup") ? s : null);
   document.body.dataset.stage = s.stage; // (the lobby gets the harbour painting behind it)
   if (!p) return show("join");
   if (s.stage === "lobby") return msg(lobbyText(s));
   if (s.stage === "done") return msg(doneText(s));
-  if (p.out) return watch(s, outText(s, p.out));
+  if (p.out && s.stage !== "warmup") return watch(s, outText(s, p.out));
   if (s.phase === "intro") return msg(introText(s));
+  if (s.phase === "over" && s.stage === "warmup") return msg(warmOverText(s));
   if (s.phase === "over") return watch(s, resultText(s));
+  if (s.stage === "warmup") return warmup(s);
   if (s.stage === "toenail") return toenail(s);
   if (s.stage === "canoe") return canoe(s);
   if (s.stage === "drunk") return drunk(s);
@@ -146,7 +148,7 @@ function render(s: PubState) {
 // before games 2 and 3: the boats / the beach (zoomed in on your pirate) behind the instructions
 let bgView: ShowView | null = null;
 function backdrop(s: PubState | null) {
-  const on = !!s && s.phase === "intro" && (s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk");
+  const on = !!s && ((s.phase === "intro" && (s.stage === "warmup" || s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk")) || (s.stage === "warmup" && s.phase === "over"));
   $("#msg-bg").hidden = !on;
   document.body.classList.toggle("has-bg", on);
   if (!on) return;
@@ -174,6 +176,7 @@ function face(s: PubState, pk: string) {
 }
 
 const HOW: Record<string, string> = {
+  warmup: `A question about tonight's guest. Type your answer: you'll find out right away if you got it. <b>No points, just for fun!</b>`,
   toenail: `Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.`,
   canoe: `Steer the boat with your team to pick up prizes on the river.`,
   drunk: `Stop your wheel to drink what it lands on. You can <b>DOUBLE</b> one drink. <b>First pirate to throw up wins!</b>`,
@@ -234,6 +237,44 @@ function watch(s: PubState, head: string) {
     lastConfetti = key;
     pirateConfetti();
   }
+}
+
+// ───── Warm-up: the guest question ─────
+let warmRight = "";
+function warmup(s: PubState) {
+  show("warmup");
+  const w = s.warm!;
+  $("#warm-q").textContent = w.question;
+  const got = w.correct.includes(me);
+  const key = `${s.showId}:${w.question}`;
+  if (got && warmRight !== key) {
+    warmRight = key;
+    warmSay(true, "✅ You got it!");
+  }
+  ($("#warm-answer") as HTMLInputElement).disabled = got;
+  ($("#warm-form button") as HTMLButtonElement).disabled = got;
+}
+function warmSay(ok: boolean, text: string) {
+  const el = $("#warm-say");
+  el.className = `warm-say ${ok ? "good" : "bad"}`;
+  el.textContent = text;
+  el.animate([{ transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 250 });
+}
+$("#warm-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("#warm-answer") as HTMLInputElement;
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  const r = await conn.act(KIND.answer, { text });
+  const right = r.message.startsWith("right");
+  warmSay(right, right ? "✅ You got it!" : `❌ ${plain(r.message)}`);
+  if (!right) input.focus();
+});
+function warmOverText(s: PubState) {
+  const w = s.warm!;
+  const got = w.correct.includes(me);
+  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Pirate's Toes</b>!</p></div>`;
 }
 
 // ───── Game 1: words ─────
@@ -405,10 +446,10 @@ setInterval(() => {
   const s = conn.state;
   if (!s) return;
   const sec = clockText(secondsLeft(s));
-  for (const id of ["#toe-clock", "#canoe-clock", "#drunk-clock"]) $(id).textContent = s.phase === "play" ? `⏱ ${sec}` : "";
+  for (const id of ["#warm-clock", "#toe-clock", "#canoe-clock", "#drunk-clock"]) $(id).textContent = s.phase === "play" ? `⏱ ${sec}` : "";
   const cd = countdownLeft(s);
   const el = $("#countdown");
-  const inGame = ["toenail", "canoe", "drunk"].includes(document.body.dataset.screen ?? "");
+  const inGame = ["warmup", "toenail", "canoe", "drunk"].includes(document.body.dataset.screen ?? "");
   el.hidden = !(cd > 0 && inGame);
   if (cd > 0) el.textContent = String(cd);
 }, 150);

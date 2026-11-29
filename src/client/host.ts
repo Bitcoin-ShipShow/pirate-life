@@ -52,7 +52,8 @@ token ? void unlock() : locked();
 const conn = new Conn(cfg, (s) => render(s));
 
 function nextLabel(s: PubState) {
-  if (s.stage === "lobby") return "▶ Start the show: Pirate's Toes teams";
+  if (s.stage === "lobby") return quizSet ? "▶ Start the show: Warm-up question" : "▶ Start the show: Pirate's Toes teams";
+  if (s.stage === "warmup" && s.phase === "over") return "▶ Next: Pirate's Toes teams";
   if (s.stage === "done") return "Show over";
   if (s.phase === "intro") return `▶ GO! Start ${STAGE_TITLE[s.stage]}`;
   if (s.phase === "play") return "■ End this game now";
@@ -61,6 +62,8 @@ function nextLabel(s: PubState) {
 }
 
 let settingsFilled = false;
+let quizSet = false;
+let quizFilled = false;
 function render(s: PubState) {
   ($("#next") as HTMLButtonElement).textContent = nextLabel(s);
   ($("#next") as HTMLButtonElement).disabled = s.stage === "done";
@@ -107,6 +110,12 @@ $("#settings").addEventListener("submit", async (e) => {
   await api("settings", body);
   toast("Saved", "ok");
 });
+$("#quiz").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await api("quiz", { question: ($("#quiz-q") as HTMLInputElement).value, answer: ($("#quiz-a") as HTMLInputElement).value });
+  toast("Warm-up question saved", "ok");
+  void refreshSecrets();
+});
 $("#wallet-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   await api("wallet", { url: ($("#nwc") as HTMLInputElement).value });
@@ -122,6 +131,14 @@ async function refreshSecrets() {
     const j = await r.json();
     const w = j.wallet;
     $("#wallet").innerHTML = w.connected ? `✅ Connected${w.alias ? ` (${esc(w.alias)})` : ""}${w.balance != null ? ` · balance ${fmt(w.balance)} sats` : ""}. The champion is paid automatically.` : `<span class="warn">No game wallet.</span> The champion's Lightning address will show here and you pay by hand.`;
+    quizSet = !!j.quiz?.question;
+    $("#quiz-now").textContent = j.quiz ? `Saved: “${j.quiz.question}” → ${j.quiz.answer}` : "No warm-up question: the show starts with Pirate's Toes.";
+    if (!quizFilled && j.quiz) {
+      quizFilled = true;
+      ($("#quiz-q") as HTMLInputElement).value = j.quiz.question;
+      ($("#quiz-a") as HTMLInputElement).value = j.quiz.answer;
+    }
+    if (conn.state) render(conn.state);
     const pays = Object.entries(j.payouts as Record<string, { address: string; sats: number; status: string; error?: string }>);
     $("#payouts").innerHTML = pays.map(([pk, p]) => `<p>🏆 ${esc(conn.state?.players[pk]?.name ?? pk.slice(0, 8))}: <code>${esc(p.address)}</code> · ${fmt(p.sats)} sats · <b>${esc(p.status)}</b>${p.error ? ` <span class="bad">${esc(p.error)}</span>` : ""} ${p.status !== "paid" ? `<button class="btn small" data-pay="${pk}">Pay now</button>` : ""}</p>`).join("");
   } catch {

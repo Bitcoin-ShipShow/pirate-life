@@ -22,12 +22,19 @@
         </div>
         <div class="row">
           <span class="muted small">Jump to a game (uses the pirates still in):</span>
+          <button class="btn small jump" data-stage="warmup">Warm-up</button>
           <button class="btn small jump" data-stage="toenail">Pirate's Toes</button>
           <button class="btn small jump" data-stage="canoe">Toe Boats</button>
           <button class="btn small jump" data-stage="drunk">Grog Hut</button>
           <button id="reset" class="btn small danger">Reset show (everyone back in, to the lobby)</button>
         </div>
       </section>
+      <section class="card"><h3>Warm-up question <span class="muted small">(about tonight's guest · no points · leave empty to skip the warm-up)</span></h3>
+        <form id="quiz" class="host-quiz">
+          <label>Question <input id="quiz-q" maxlength="300" placeholder="What was our guest's first Bitcoin purchase?" autocomplete="off"></label>
+          <label>Answer <input id="quiz-a" maxlength="200" placeholder="A pizza   (several right answers: pizza / a pizza / pizzas)" autocomplete="off"></label>
+          <div class="row"><button class="btn small primary">Save question</button><span id="quiz-now" class="muted small"></span></div>
+        </form></section>
       <section class="card"><h3>Pirates <span id="count" class="muted small"></span></h3><div id="players" class="host-players"></div>
         <div class="row"><button id="bots" class="btn small">+6 practice bots</button><button id="nobots" class="btn small">Remove bots</button><button id="clear" class="btn small danger">Remove everyone (lobby only)</button></div></section>
       <section class="card"><h3>Settings</h3><form id="settings" class="host-settings">
@@ -36,6 +43,7 @@
         <label>Drinks to throw up <input name="drunkLimit" type="number"></label>
         <label>Grog Hut max seconds <input name="drunkMaxSeconds" type="number"></label>
         <label>Countdown seconds <input name="countdownSeconds" type="number"></label>
+        <label>Warm-up seconds <input name="warmupSeconds" type="number"></label>
         <label>Champion's prize (sats) <input name="prizeSats" type="number"></label>
         <label class="host-check"><input name="knockouts" type="checkbox"> Knockouts on (untick = practice: losers stay in)</label>
         <button class="btn small primary">Save</button></form></section>

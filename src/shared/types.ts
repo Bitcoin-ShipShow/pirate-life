@@ -13,17 +13,20 @@ export const KIND = {
   stop: 25914, // device key: { spin, t } -> stop my wheel at server time t (Drunk)
   double: 25915, // device key: { spin } -> double the drink I just landed (Drunk, once per game)
   prize: 25916, // device key: { address } | { qr: true } -> the champion claims the prize
+  answer: 25917, // device key: { text } -> an answer to the warm-up question
   state: 30911, // show key, d=state: the public game state (the relay keeps the latest)
 } as const;
 
 /** The three games, in show order. */
-export type Stage = "lobby" | "toenail" | "canoe" | "drunk" | "done";
+export type Stage = "lobby" | "warmup" | "toenail" | "canoe" | "drunk" | "done";
 /** intro: teams shown, waiting for the host. play: the game is on (after a 3-2-1). over: result. */
 export type Phase = "intro" | "play" | "over";
 
-export const STAGES: Stage[] = ["toenail", "canoe", "drunk"];
+/** Show order. The warm-up only happens if the host has set a question. */
+export const STAGES: Stage[] = ["warmup", "toenail", "canoe", "drunk"];
 export const STAGE_TITLE: Record<Stage, string> = {
   lobby: "Pirate Life",
+  warmup: "Warm-up",
   toenail: "Pirate's Toes",
   canoe: "Toe Boats",
   drunk: "Grog Hut",
@@ -42,6 +45,8 @@ export interface Settings {
   countdownSeconds: number;
   /** The champion's prize. */
   prizeSats: number;
+  /** How long players get to answer the warm-up question. */
+  warmupSeconds: number;
   /** false = practice: losers stay in, so every game can be tried by everyone. */
   knockouts: boolean;
 }
@@ -55,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countdownSeconds: 3,
   prizeSats: 5000,
   knockouts: true,
+  warmupSeconds: 15,
 };
 
 export interface PubPlayer {
@@ -70,6 +76,17 @@ export interface Team {
   name: string;
   color: string;
   members: string[];
+}
+
+// ───── Warm-up: a question about the show's guest (no points) ─────
+export interface WarmState {
+  question: string;
+  /** Who got it right, in the order they did. */
+  correct: string[];
+  /** How many players have answered at all. */
+  answered: number;
+  /** The answer (only once the round is over). */
+  answer?: string;
 }
 
 // ───── Game 1: Grow the Pirate's Toenail ─────
@@ -181,6 +198,7 @@ export interface PubState {
   goAt: number;
   deadline: number;
   players: Record<string, PubPlayer>;
+  warm?: WarmState;
   toe?: ToeState;
   canoe?: CanoeState;
   drunk?: DrunkState;

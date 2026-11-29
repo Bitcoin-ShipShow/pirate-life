@@ -40,6 +40,17 @@
   <div id="msg-bg" class="msg-bg" hidden></div>
   <section data-show="msg" class="pl-msg" id="msg"></section>
 
+  <!-- Warm-up -->
+  <section data-show="warmup" class="pl-game pl-warm">
+    <div class="pl-bar"><span class="team-chip solo">Warm-up · no points</span><span id="warm-clock" class="pl-clock"></span></div>
+    <div class="warm-q" id="warm-q"></div>
+    <form id="warm-form" class="word-row" autocomplete="off">
+      <input id="warm-answer" maxlength="200" placeholder="your answer" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <button class="btn primary">ANSWER</button>
+    </form>
+    <div id="warm-say" class="warm-say"></div>
+  </section>
+
   <!-- Game 1 -->
   <section data-show="toenail" class="pl-game pl-toe">
     <div class="pl-bar"><div id="toe-scores" class="toe-scores"></div><span id="toe-clock" class="pl-clock"></span></div>

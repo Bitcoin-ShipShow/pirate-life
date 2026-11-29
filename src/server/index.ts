@@ -87,6 +87,7 @@ const relay = new GameRelay(async (ev: Event) => {
     if (ev.kind === KIND.steer) return game.steer(ev.pubkey, Number(body.v));
     if (ev.kind === KIND.stop) return game.stop(ev.pubkey, Number(body.spin), Number(body.t));
     if (ev.kind === KIND.double) return game.double(ev.pubkey);
+    if (ev.kind === KIND.answer) return game.answer(ev.pubkey, String(body.text ?? ""));
     if (ev.kind === KIND.prize) {
       if (!body.qr) return game.claimPrize(ev.pubkey, String(body.address ?? ""));
       if (!wallet.connected) return { ok: false, message: "blocked: Scan-to-receive needs the game wallet: enter a Lightning address instead" };
@@ -219,6 +220,7 @@ app.post("/api/host/pay", host((req) => {
 }));
 app.post("/api/host/check", host(() => ({ ok: true })));
 app.post("/api/host/next", host(() => game.next()));
+app.post("/api/host/quiz", host((req) => game.setQuiz(String(req.body?.question ?? ""), String(req.body?.answer ?? ""))));
 app.post("/api/host/open", host((req) => game.openStage(String(req.body?.stage ?? "") as never)));
 app.post("/api/host/end", host(() => game.endNow()));
 app.post("/api/host/add-time", host((req) => game.addTime(Number(req.body?.seconds) || 10)));

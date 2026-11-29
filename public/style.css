@@ -490,3 +490,25 @@ body[data-stage="lobby"] .bd-panel .crew { max-width: 1180px; margin-right: 300p
 /* the phone lobby (signed in, waiting for the show): the painted harbour at dusk */
 body.play-page[data-stage="lobby"][data-screen="msg"] { background: #061726 url(/art/lobby.webp) 8% center / cover fixed; }
 body.play-page[data-stage="lobby"][data-screen="msg"] .pl-msg { justify-content: flex-end; }
+
+/* ───── warm-up ───── */
+.warm-q { font: 900 clamp(24px, 7vw, 36px)/1.2 Arial, sans-serif; color: #fff; text-align: center; background: rgba(6, 23, 38, .88); border: 4px solid var(--gold); padding: 18px 12px; }
+.pl-warm { justify-content: flex-start; gap: 12px; background: linear-gradient(rgba(6,23,38,.25), rgba(6,23,38,.75)), url(/art/sea.webp) 30% 40% / cover; min-height: 100dvh; max-width: none; }
+.pl-warm > * { width: 100%; max-width: 640px; margin: 0 auto; }
+.pl-warm .word-row input { font-size: 22px; }
+.warm-say { min-height: 1.4em; text-align: center; font: 900 clamp(26px, 8vw, 40px)/1.2 "Arial Black", Arial, sans-serif; text-shadow: 0 3px 0 #000; }
+.warm-say.good { color: #6dff9c; } .warm-say.bad { color: #ff8a7a; }
+.warm-over { text-align: center; }
+.warm-q-small { font: 700 20px/1.3 Arial, sans-serif; color: var(--parch); }
+.warm-answer { font: 900 clamp(30px, 9vw, 48px)/1.1 "Arial Black", Arial, sans-serif; color: #ffd23f; text-shadow: 0 3px 0 #000; margin: .2em 0; }
+.warm-you { font: 900 26px Arial, sans-serif; } .warm-you.good { color: #6dff9c; } .warm-you.bad { color: #ff8a7a; }
+.warm-board-q { font: 900 68px/1.15 Arial, sans-serif; color: #fff; background: rgba(6, 23, 38, .88); border: 6px solid var(--gold); padding: 24px 40px; max-width: 1600px; text-shadow: 0 3px 0 #000; }
+.warm-board-a { font: 900 96px/1 "Arial Black", Arial, sans-serif; color: #ffd23f; background: rgba(6, 23, 38, .9); border: 6px solid #ffd23f; padding: 16px 40px; text-shadow: 0 4px 0 #000; animation: banner-in .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.warm-board-count { font: 900 52px Arial, sans-serif; color: #6dff9c; text-shadow: 0 3px 0 #000; background: rgba(6, 23, 38, .8); padding: 6px 24px; }
+.host-quiz { display: grid; gap: 8px; } .host-quiz label { display: grid; gap: 3px; font: 14px Arial, sans-serif; }
+body[data-screen="warmup"] [data-show="warmup"] { display: flex; }
+body[data-stage="warmup"] .bd-panel.see { padding-top: 70px; } body[data-stage="warmup"] .bd-panel.see h1.huge { font-size: 96px; }
+/* cards (host page and elsewhere) */
+.card { background: var(--sea-mid); border: 4px solid var(--gold); box-shadow: 8px 8px 0 0 var(--ink); padding: 14px 16px; margin: 0 0 16px; }
+.card h3 { color: var(--gold); }
+.host .card h3 .small { font-family: Arial, sans-serif; font-size: 13px; }

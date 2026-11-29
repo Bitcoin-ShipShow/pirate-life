@@ -137,3 +137,31 @@ test("practice mode: nobody is knocked out, and everyone plays every game", () =
   g.openStage("drunk");
   assert.equal(Object.keys(g.s.drunk!.drinkers).length, 4);
 });
+
+test("warm-up: host's question, right/wrong answers, no points, then Pirate's Toes", () => {
+  const { g, pks, clock } = setup(4);
+  g.setQuiz("What is our guest's boat called?", "The Sea Ostrich / Sea Ostrich");
+  g.next(); // warm-up intro
+  assert.equal(g.s.stage, "warmup");
+  assert.equal(g.publicState().warm?.answer, undefined, "the answer stays secret");
+  g.next(); // go
+  clock.add(3000);
+  assert.equal(g.answer(pks[0], "the sea  OSTRICH!").ok, true);
+  assert.equal(g.answer(pks[1], "duck").ok, false);
+  clock.add(500);
+  assert.equal(g.answer(pks[1], "Sea Ostrich").ok, true);
+  clock.add(15_000);
+  g.tick();
+  assert.equal(g.s.phase, "over");
+  assert.deepEqual(g.publicState().warm?.correct, [pks[0], pks[1]]);
+  assert.equal(g.publicState().warm?.answer, "The Sea Ostrich");
+  assert.ok(pks.every((pk) => !g.s.players[pk].out), "nobody is out");
+  g.next();
+  assert.equal(g.s.stage, "toenail");
+});
+
+test("no warm-up question: the show starts with Pirate's Toes", () => {
+  const { g } = setup(4);
+  g.next();
+  assert.equal(g.s.stage, "toenail");
+});

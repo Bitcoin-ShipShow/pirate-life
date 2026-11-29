@@ -53,13 +53,20 @@ export class Bots {
       const p = s.players[b.pk];
       if (!p || p.out || now < b.nextAt) continue;
       try {
-        if (s.stage === "toenail" && now >= s.goAt) this.word(b, now);
+        if (s.stage === "warmup" && now >= s.goAt) this.answer(b, now);
+        else if (s.stage === "toenail" && now >= s.goAt) this.word(b, now);
         else if (s.stage === "canoe") this.steer(b, now);
         else if (s.stage === "drunk" && now >= s.goAt) this.drink(b, now);
       } catch {
         /* the game said no: fine */
       }
     }
+  }
+
+  private answer(b: Bot, now: number) {
+    b.nextAt = now + 2000 + Math.random() * 4000;
+    const right = this.game.s.quiz?.answer.split("/")[0] ?? "";
+    this.game.answer(b.pk, Math.random() < 0.45 ? right : ["no idea", "satoshi", "a parrot", "42"][Math.floor(Math.random() * 4)]);
   }
 
   private word(b: Bot, now: number) {
