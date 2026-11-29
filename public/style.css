@@ -512,3 +512,4 @@ body[data-stage="warmup"] .bd-panel.see { padding-top: 70px; } body[data-stage="
 .card { background: var(--sea-mid); border: 4px solid var(--gold); box-shadow: 8px 8px 0 0 var(--ink); padding: 14px 16px; margin: 0 0 16px; }
 .card h3 { color: var(--gold); }
 .host .card h3 .small { font-family: Arial, sans-serif; font-size: 13px; }
+.host-err { margin-top: 10px; font: 900 22px Arial, sans-serif; color: #fff; background: #8a1f1f; border: 3px solid #ff6b5a; padding: 10px 14px; }

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { checkWord } from "./words.ts";
 import { River, COIN_POINTS, rng } from "../shared/river.ts";
 import { DRINK_MS, MAX_LAG_MS, newMotion, SLICES, sliceAt, STOP_AFTER_MS, wheelAngle } from "../shared/wheel.ts";
-import { DEFAULT_SETTINGS, STAGES, TEAM_LOOKS, type CanoeState, type DrunkState, type Phase, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState, type WarmState } from "../shared/types.ts";
+import { DEFAULT_SETTINGS, STAGES, STAGE_TITLE, TEAM_LOOKS, type CanoeState, type DrunkState, type Phase, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState, type WarmState } from "../shared/types.ts";
 
 export class GameError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -203,7 +203,8 @@ export class Game {
     // practice mode: everyone plays every game (latecomers and earlier losers too)
     if (!this.s.settings.knockouts) for (const p of Object.values(this.s.players)) delete p.out;
     const left = this.alive();
-    if (left.length < 2) throw new GameError("Need at least 2 pirates still in");
+    // the warm-up has no teams; every other game needs two sides (or two drinkers)
+    if (stage === "warmup" ? left.length < 1 : left.length < 2) throw new GameError(left.length ? `Only ${left.length} pirate has joined. ${STAGE_TITLE[stage]} needs at least 2.` : "No pirates have joined yet");
     this.s.stage = stage;
     this.s.phase = "intro";
     this.s.goAt = 0;

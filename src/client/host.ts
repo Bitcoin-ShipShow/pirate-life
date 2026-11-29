@@ -18,6 +18,11 @@ async function api(path: string, body: unknown = {}) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     toast(j.error ?? `Error ${r.status}`, "error");
+    const box = $("#host-err");
+    box.textContent = `⚠ ${j.error ?? `Error ${r.status}`}`;
+    box.hidden = false;
+    clearTimeout(errTimer);
+    errTimer = setTimeout(() => (box.hidden = true), 8000);
     if (r.status === 401) locked();
     throw new Error(j.error);
   }
@@ -62,14 +67,16 @@ function nextLabel(s: PubState) {
 }
 
 let settingsFilled = false;
+let errTimer: ReturnType<typeof setTimeout> | undefined;
 let quizSet = false;
 let quizFilled = false;
 function render(s: PubState) {
-  ($("#next") as HTMLButtonElement).textContent = nextLabel(s);
+  const alive = Object.values(s.players).filter((p) => !p.out).length;
+  // in the lobby: say how many have joined, and that the teams need two
+  ($("#next") as HTMLButtonElement).textContent = s.stage === "lobby" && alive < (quizSet ? 1 : 2) ? `Waiting for pirates to join (${alive} so far, need ${quizSet ? 1 : 2})` : nextLabel(s);
   ($("#next") as HTMLButtonElement).disabled = s.stage === "done";
   $("#end").hidden = s.phase !== "play";
   $("#plus").hidden = s.phase !== "play";
-  const alive = Object.values(s.players).filter((p) => !p.out).length;
   $("#where").innerHTML = `${s.settings.knockouts === false ? `<span class="warn">PRACTICE MODE (nobody is knocked out)</span><br>` : ""}<b>${esc(STAGE_TITLE[s.stage])}</b> · ${s.stage === "lobby" ? "lobby" : s.phase}${s.phase === "play" ? ` · ⏱ ${clockText(secondsLeft(s))}` : ""} · ${alive} still in`;
   const pks = Object.keys(s.players);
   $("#count").textContent = `(${pks.length})`;
