@@ -44,7 +44,7 @@
   <section data-show="toenail" class="pl-game pl-toe">
     <div class="pl-bar"><div id="toe-scores" class="toe-scores"></div><span id="toe-clock" class="pl-clock"></span></div>
     <div id="toe-box" class="pl-scene"></div>
-    <div class="toe-call">Type words from the <b>Bitcoin whitepaper</b> here.<br>They make the toenails grow! <span class="steer-arrow">⬇</span></div>
+    <div class="toe-call">Type words from the <b>Bitcoin whitepaper</b> here.<br>They make the toenails grow!<small>Words that appear more often in the whitepaper score more points.</small><span class="steer-arrow">⬇</span></div>
     <form id="word-form" class="word-row" autocomplete="off">
       <input id="word" maxlength="30" placeholder="type a word" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send">
       <button class="btn primary">GROW</button>
@@ -69,6 +69,7 @@
   <!-- Game 3 -->
   <section data-show="drunk" class="pl-game pl-drunk">
     <div class="pl-bar"><span class="team-chip solo">Every pirate for themselves</span><span id="drunk-clock" class="pl-clock"></span></div>
+    <div id="drunk-lb" class="drunk-lb"></div>
     <div class="drunk-me">
       <div id="me-pirate" class="drinker big"></div>
       <div class="meter"><i id="me-meter"></i><span id="me-total"></span></div>
@@ -80,7 +81,6 @@
       <button type="button" id="dbl" class="big-btn dbl" hidden>DOUBLE IT! ×2</button>
     </div>
     <p class="pl-how small">First pirate to throw up wins. You can <b>double</b> one drink, once, while they're drinking it.</p>
-    <div id="drunk-lb" class="drunk-lb"></div>
   </section>
 
   <!-- knocked out: watch the rest -->

@@ -344,7 +344,7 @@ function drunk(s: PubState) {
   const all = Object.entries(s.drunk!.drinkers).sort((a, b) => b[1].total - a[1].total);
   // everyone's drinks, so you can see how close the others are to throwing up
   $("#drunk-lb").innerHTML = all
-    .map(([pk, k]) => `<div class="lb-row${pk === me ? " me" : ""}">${face(s, pk)}<span>${esc(nameOf(s, pk))}</span><div class="meter sm"><i style="width:${drunkLevel(k.total, s.settings.drunkLimit) * 100}%"></i></div><b>${k.total}</b></div>`)
+    .map(([pk, k], i) => `<div class="lb-chip${pk === me ? " me" : ""}"><span class="lb-rank">${i + 1}</span><span class="lb-name">${pk === me ? "YOU" : esc(nameOf(s, pk))}</span><b>${k.total}</b><div class="meter sm"><i style="width:${drunkLevel(k.total, s.settings.drunkLimit) * 100}%"></i></div></div>`)
     .join("");
 }
 function drunkFrame() {

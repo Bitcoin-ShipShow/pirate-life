@@ -470,3 +470,19 @@ body[data-stage="lobby"] .bd-panel .crew { max-width: 1180px; margin-right: 300p
 .pl-drunk .big-btn { padding: 10px 8px; font-size: 26px; }
 .pl-drunk .pl-how.small { font-size: 13px; }
 .drunk-lb { max-height: 24vh; }
+
+/* Grog Hut on phones: everyone's drinks always on screen, at the top */
+.pl-drunk .drunk-lb { order: 0; max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.lb-chip { position: relative; background: rgba(6, 23, 38, .88); border: 2px solid var(--parch-dk); padding: 3px 5px 4px; font: 700 13px Arial, sans-serif; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px; }
+.lb-chip.me { border-color: #ffd23f; background: rgba(80, 60, 10, .9); }
+.lb-chip .lb-rank { color: var(--gold-hi); }
+.lb-chip .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-chip b { font: 900 20px/1 "Arial Black", Arial, sans-serif; color: #fff; }
+.lb-chip .meter.sm { grid-column: 1 / -1; height: 7px; border-width: 1px; }
+
+.toe-call small { display: block; font: 700 clamp(15px, 4.2vw, 20px)/1.25 Arial, sans-serif; color: #ffd23f; margin-top: 6px; }
+/* Grog Hut on phones: fit the scoreboard, your pirate, the wheel and STOP on one screen */
+.pl-drunk .drunk-me .drinker { width: 26%; max-width: 120px; }
+.pl-drunk .wheel-box { width: min(66vw, 27vh, 320px); }
+.pl-drunk .drink-say { min-height: 1em; font-size: 20px; }
+.pl-drunk .pl-how.small { display: none; }
