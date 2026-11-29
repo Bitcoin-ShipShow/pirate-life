@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pirate Life board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/brand/bimi-logo.svg">
+</head>
+<body class="board-page">
+  <div class="stage1080" id="stage">
+    <div id="view" class="show-view"></div>
+    <header class="bd-top"><div id="bd-title" class="bd-title"></div><div id="bd-clock" class="bd-clock"></div></header>
+    <div id="bd-panel" class="bd-panel" hidden></div>
+    <div id="bd-banner" class="bd-banner" hidden></div>
+    <div id="bd-count" class="countdown" hidden></div>
+    <div class="bd-join" id="bd-join"><img id="qr" alt=""><div><b>JOIN THE CREW</b><span id="join-url"></span></div></div>
+  </div>
+  <script type="module" src="/build/board.js"></script>
+</body>
+</html>

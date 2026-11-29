@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pirate Life host</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/brand/bimi-logo.svg">
+</head>
+<body class="host-page">
+  <main class="host">
+    <h1>Pirate Life · Host</h1>
+    <form id="login" class="card row" hidden><input id="token" type="password" placeholder="Host password" autocomplete="current-password"><button class="btn primary">Unlock</button></form>
+    <div id="panel" hidden>
+      <section class="card">
+        <div id="where" class="host-where"></div>
+        <div class="row host-main">
+          <button id="next" class="btn primary big"></button>
+          <button id="end" class="btn danger">End this game now</button>
+          <button id="plus" class="btn small">+10 s</button>
+        </div>
+        <div class="row">
+          <span class="muted small">Jump to a game (uses the pirates still in):</span>
+          <button class="btn small jump" data-stage="toenail">Toenail</button>
+          <button class="btn small jump" data-stage="canoe">Canoes</button>
+          <button class="btn small jump" data-stage="drunk">Drunk</button>
+          <button id="reset" class="btn small danger">Reset show (everyone back in, to the lobby)</button>
+        </div>
+      </section>
+      <section class="card"><h3>Pirates <span id="count" class="muted small"></span></h3><div id="players" class="host-players"></div>
+        <div class="row"><button id="bots" class="btn small">+6 practice bots</button><button id="nobots" class="btn small">Remove bots</button><button id="clear" class="btn small danger">Remove everyone (lobby only)</button></div></section>
+      <section class="card"><h3>Settings</h3><form id="settings" class="host-settings">
+        <label>Toenail seconds <input name="toenailSeconds" type="number"></label>
+        <label>Canoe seconds <input name="canoeSeconds" type="number"></label>
+        <label>Drinks to throw up <input name="drunkLimit" type="number"></label>
+        <label>Drunk max seconds <input name="drunkMaxSeconds" type="number"></label>
+        <label>Countdown seconds <input name="countdownSeconds" type="number"></label>
+        <label>Champion's prize (sats) <input name="prizeSats" type="number"></label>
+        <button class="btn small primary">Save</button></form></section>
+      <section class="card"><h3>Game wallet &amp; prize</h3><div id="wallet"></div>
+        <form id="wallet-form" class="row"><input id="nwc" placeholder="nostr+walletconnect://…" autocomplete="off"><button class="btn small">Connect</button></form>
+        <div id="payouts"></div></section>
+      <p class="muted small">Board: <a href="/board" target="_blank">/board</a> · Players: <a href="/play" target="_blank">/play</a> · Test lab: <a href="/lab" target="_blank">/lab</a></p>
+    </div>
+  </main>
+  <script type="module" src="/build/host.js"></script>
+</body>
+</html>

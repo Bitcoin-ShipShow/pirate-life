@@ -1,0 +1,7 @@
+node_modules/
+public/build/
+data/
+data-*/
+test-results/
+.env
+art-src/

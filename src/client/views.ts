@@ -1,0 +1,137 @@
+// The live picture of whichever game is on, as the audience sees it: the broadcast board uses it
+// full screen, and knocked-out players watch it on their phones.
+
+import { SPEED } from "../shared/river.ts";
+import { SLICES } from "../shared/wheel.ts";
+import type { PubState } from "../shared/types.ts";
+import { serverNow } from "./net.ts";
+import { autoCanvas, boatNow, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, riverFor, ToeScene } from "./ui.ts";
+
+export class ShowView {
+  private s: PubState | null = null;
+  private mode = "";
+  private toe: ToeScene | null = null;
+  private lanes: { ctx: CanvasRenderingContext2D; size: { w: number; h: number } }[] = [];
+  private tables = new Map<string, HTMLElement>();
+
+  private base: string;
+
+  constructor(private box: HTMLElement) {
+    this.base = box.className;
+  }
+
+  render(s: PubState) {
+    this.s = s;
+    const mode = s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk" ? s.stage : "";
+    if (mode !== this.mode) this.build(mode);
+    if (mode === "toenail") this.toenail(s);
+    if (mode === "drunk") this.drunk(s);
+    if (mode === "canoe") this.canoeScores(s);
+  }
+
+  private build(mode: string) {
+    this.mode = mode;
+    this.box.innerHTML = "";
+    this.toe = null;
+    this.lanes = [];
+    this.tables.clear();
+    this.box.className = `${this.base} show-view sv-${mode || "none"}`;
+    if (mode === "toenail") {
+      this.toe = new ToeScene(this.box);
+      this.box.insertAdjacentHTML("beforeend", `<div class="sv-scores"><div class="sv-team t0"></div><div class="sv-team t1"></div></div>`);
+    }
+    if (mode === "canoe") {
+      for (let i = 0; i < 2; i++) {
+        const lane = document.createElement("div");
+        lane.className = `sv-lane t${i}`;
+        lane.innerHTML = `<div class="sv-lane-h"></div>`;
+        this.box.append(lane);
+        const { ctx, size } = autoCanvas(lane);
+        this.lanes.push({ ctx, size });
+      }
+      const loop = (t: number) => {
+        if (this.mode !== "canoe" || !this.box.isConnected) return;
+        if (this.s) this.drawLanes(this.s, t);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+    if (mode === "drunk") this.box.insertAdjacentHTML("beforeend", `<div class="sv-table"></div>`);
+  }
+
+  private toenail(s: PubState) {
+    this.toe!.update(s);
+    s.toe!.teams.forEach((t, i) => {
+      const el = this.box.querySelector(`.sv-team.t${i}`) as HTMLElement;
+      const top = t.words.slice(0, 1)[0];
+      el.innerHTML = `<b style="color:${t.color}">${esc(t.name)}</b><span class="sv-pts">${fmt(t.score)}</span><small>${t.members.length} pirates${top ? ` · last: ${esc(top.w)}` : ""}</small>`;
+    });
+  }
+
+  private canoeScores(s: PubState) {
+    s.canoe!.teams.forEach((t, i) => {
+      const h = this.box.querySelector(`.sv-lane.t${i} .sv-lane-h`) as HTMLElement;
+      const won = s.phase === "over" && s.result?.stage === "canoe" ? (s.result.winner === i ? " 🏝️ ASHORE!" : " 🌊 SUNK!") : "";
+      h.innerHTML = `<b style="color:${t.color}">${esc(t.name)}</b> <span class="sv-pts">${fmt(t.score)}</span>${won}`;
+    });
+  }
+
+  private drawLanes(s: PubState, t: number) {
+    const river = riverFor(s);
+    const c = s.canoe;
+    if (!river || !c) return;
+    const running = s.phase === "play" && serverNow() >= s.goAt;
+    const over = s.phase === "over" && s.result?.stage === "canoe";
+    const since = over ? Math.max(0, serverNow() - s.deadline) : 0;
+    c.teams.forEach((team, i) => {
+      const lane = this.lanes[i];
+      if (!lane || !lane.size.w) return;
+      const b = boatNow(river, team.boat, c.simAt, running);
+      if (over && s.result!.winner === i) b.d = Math.min(river.length - 54, b.d + (since / 1000) * SPEED * 0.8);
+      drawRiver(lane.ctx, lane.size.w, lane.size.h, river, b, new Set(team.got), {
+        color: team.color,
+        faces: team.members.map((pk) => pic(s, pk)),
+        t,
+        sinking: over && s.result!.winner !== i ? Math.min(1, since / 2500) : 0,
+      });
+    });
+  }
+
+  private drunk(s: PubState) {
+    const table = this.box.querySelector(".sv-table") as HTMLElement;
+    const d = s.drunk!;
+    const limit = s.settings.drunkLimit;
+    const pks = Object.keys(d.drinkers).sort((a, b) => d.drinkers[b].total - d.drinkers[a].total);
+    table.style.setProperty("--n", String(Math.min(6, Math.ceil(Math.sqrt(Math.max(1, pks.length)) * 1.4))));
+    for (const pk of Object.keys(d.drinkers)) {
+      let el = this.tables.get(pk);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "drinker";
+        el.innerHTML = `${drinkerSvg(pic(s, pk), "#2c3e66")}<div class="dk-name">${esc(nameOf(s, pk))}</div><div class="meter"><i></i><span></span></div><div class="dk-pop"></div>`;
+        table.append(el);
+        this.tables.set(pk, el);
+      }
+      const k = d.drinkers[pk];
+      const lvl = drunkLevel(k.total, limit);
+      el.style.setProperty("--lvl", lvl.toFixed(3));
+      el.style.order = String(pks.indexOf(pk));
+      (el.querySelector(".meter i") as HTMLElement).style.width = `${lvl * 100}%`;
+      (el.querySelector(".meter span") as HTMLElement).textContent = `${k.total} / ${limit}`;
+      el.classList.toggle("sick", d.sick === pk);
+      const pop = el.querySelector(".dk-pop") as HTMLElement;
+      const key = k.last ? `${k.spins}:${k.last.doubled}` : "";
+      if (k.last && pop.dataset.key !== key && serverNow() - k.last.at < 2500) {
+        pop.dataset.key = key;
+        const sl = SLICES[k.last.slice];
+        pop.innerHTML = `${sl.emoji} ${k.last.doubled ? "<b>DOUBLE!</b> " : ""}+${k.last.got}`;
+        pop.classList.remove("on");
+        void pop.offsetWidth;
+        pop.classList.add("on");
+        if (k.last.doubled || sl.drinks >= 5) el.classList.add("glug");
+        setTimeout(() => el!.classList.remove("glug"), 900);
+      }
+    }
+    for (const [pk, el] of this.tables) if (!d.drinkers[pk]) (el.remove(), this.tables.delete(pk));
+  }
+}
