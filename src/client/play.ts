@@ -141,6 +141,13 @@ function render(s: PubState) {
   if (s.stage === "done") return msg(doneText(s));
   if (p.out && s.stage !== "warmup") return audience();
   if (s.stage === "warmup") return s.phase === "intro" ? msg(introText(s)) : s.phase === "over" ? msg(warmOverText(s)) : warmup(s);
+  if (s.phase === "hold" && s.stage === "canoe" && boatsBoardTime(s)) {
+    // desktop, before the Toe Boats practice: once the rankings have shown, the same screen as the audience
+    const t = s.canoe!.teams[teamOf(s, me)];
+    const st = standings(s, alive(s)).find((x) => x.pk === me);
+    backdrop(null);
+    return audience(`${t ? `You're on <b style="color:${t.color}">${esc(t.name)}</b>` : ""}${st ? ` · You're <b>#${st.rank}</b> of ${alive(s).length} · Total <b>${st.total}</b>` : ""}`);
+  }
   if (s.phase === "hold") return msg(holdText(s));
   if (s.phase === "intro") return msg(introText(s));
   if (s.phase === "over") return watch(s, resultText(s));
@@ -238,6 +245,19 @@ function standingsList(s: PubState) {
   return `<div class="pl-lb"><b class="pl-lb-h">STANDINGS</b>${st.map((x) => `<div class="pl-lb-row${x.rank <= FINALISTS ? " in" : ""}${x.pk === me ? " me" : ""}"><span>${x.rank}</span>${face(s, x.pk)}<span class="n">${esc(x.pk === me ? "YOU" : nameOf(s, x.pk))}</span><b>${x.total}</b></div>`).join("")}</div>`;
 }
 
+/** Desktop, Toe Boats holding screen: the rankings show first, then (after this long) the audience's screen. */
+const RANKS_FIRST_MS = 8000;
+const holdSeen = new Map<string, number>();
+function boatsBoardTime(s: PubState) {
+  if (!matchMedia("(min-width: 900px)").matches) return false;
+  const key = `${s.showId}:${s.canoe?.teams.map((t) => t.members.join()).join("|")}`;
+  if (!holdSeen.has(key)) {
+    holdSeen.set(key, Date.now());
+    setTimeout(() => conn.state && render(conn.state), RANKS_FIRST_MS + 50);
+  }
+  return Date.now() - holdSeen.get(key)! >= RANKS_FIRST_MS;
+}
+
 function holdText(s: PubState) {
   if (s.stage === "canoe") {
     const t = s.canoe!.teams[teamOf(s, me)];
@@ -297,7 +317,11 @@ function doneText(s: PubState) {
 }
 
 // ───── knocked out: exactly what the audience sees (the board), with one line above it ─────
-function audience() {
+function audience(line = "You were eliminated. You're in the audience now.") {
+  if ($("#aud-line").dataset.html !== line) {
+    $("#aud-line").dataset.html = line;
+    $("#aud-line").innerHTML = line;
+  }
   const box = $("#aud-box");
   if (!box.querySelector("iframe")) box.innerHTML = `<iframe src="/board" title="The show"></iframe>`;
   show("audience");
@@ -310,11 +334,13 @@ function fitWatch() {
   const box = $("#watch-box");
   const wide = matchMedia("(min-width: 900px)").matches && !!$("#watch-h .pl-lb");
   document.body.classList.toggle("watch-wide", wide);
-  const room = innerHeight - (wide ? 0 : $("#watch-h").offsetHeight) - 40 - brandH() - ($("#watch-wait").offsetHeight + 8);
+  const room = innerHeight - (wide ? 0 : $("#watch-h").offsetHeight) - 60 - brandH() - ($("#watch-wait").offsetHeight + 8);
   // (on phones the picture always takes the full width: the page may scroll a little)
   const full = box.parentElement!.clientWidth - (wide ? $("#watch-h").offsetWidth + 50 : 20);
   const desktop = matchMedia("(min-width: 900px)").matches;
-  const w = Math.max(200, desktop ? Math.min(full, room * 1.6) : full);
+  // desktop: the picture fills exactly the height that's left under what's above it (no scrolling)
+  const left = innerHeight - box.getBoundingClientRect().top - ($("#watch-wait").offsetHeight ? $("#watch-wait").offsetHeight + 10 : 0) - 14;
+  const w = Math.max(200, desktop ? Math.min(full, (wide ? room : left) * 1.6) : full);
   box.style.width = `${Math.floor(w)}px`;
 }
 addEventListener("resize", () => document.body.dataset.screen === "watch" && fitWatch());

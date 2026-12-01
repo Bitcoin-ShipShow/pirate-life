@@ -698,7 +698,7 @@ body[data-stage="warmup"] .bd-panel.see { padding-top: 130px; }
 .res-small .pl-lb { text-align: left; margin: 6px 0 0; }
 .watch-h .pl-lb-row { font-size: 15px; }
 /* wide screens after round 1: standings on the left, the picture and the wait notice on the right */
-body.watch-wide .pl-watch { display: grid; grid-template-columns: 420px 1fr; grid-template-rows: auto auto 1fr; gap: 10px 20px; align-content: start; }
+body.watch-wide[data-screen="watch"] .pl-watch { display: grid; grid-template-columns: 420px 1fr; grid-template-rows: auto auto 1fr; gap: 10px 20px; align-content: start; }
 body.watch-wide .watch-h { grid-row: 1 / 4; align-self: start; }
 body.watch-wide .watch-box { grid-column: 2; }
 body.watch-wide #watch-wait { grid-column: 2; }
@@ -725,3 +725,23 @@ body.watch-wide .watch-box { aspect-ratio: 16 / 10; }
 .final5 span { font: 900 clamp(18px, 5.5vw, 26px) Arial, sans-serif; color: #fff; }
 .final5 .every { margin: 2px 0 0; font-size: clamp(18px, 5.5vw, 26px); }
 .final5.big { padding: 14px 50px; } .final5.big b { font-size: 84px; } .final5.big span, .final5.big .every { font-size: 46px; }
+
+/* desktop player pages: everything fits the window, no page scrolling */
+@media (min-width: 900px) {
+  body.play-page { height: 100dvh; overflow: hidden; }
+  body[data-screen="msg"], body[data-screen="join"] { --brand-h: 72px; }
+  body[data-screen="msg"] .brand-strip, body[data-screen="join"] .brand-strip { font-size: 46px; } body[data-screen="msg"] .brand-strip img, body[data-screen="join"] .brand-strip img { height: 58px; }
+  .pl-msg { height: calc(100dvh - var(--brand-h)); min-height: 0; justify-content: center !important; padding: 14px; max-width: 1100px; }
+  .pl-msg .card { max-height: 100%; overflow-y: auto; font-size: 19px; padding: 16px 22px; }
+  .pl-msg h1 { font-size: 2.4em; }
+  /* a card with the standings: standings in a column on the right */
+  .pl-msg .card:has(.pl-lb) { display: grid; grid-template-columns: 1fr 360px; column-gap: 24px; align-items: start; }
+  .pl-msg .card:has(.pl-lb) > * { grid-column: 1; }
+  .pl-msg .card:has(.pl-lb) > .pl-lb { grid-column: 2; grid-row: 1 / span 12; margin: 0; }
+  .join-card { max-height: calc(100dvh - var(--brand-h) - 20px); overflow-y: auto; }
+  .pl-game, .pl-watch, .pl-audience, .pl-warm { height: calc(100dvh - var(--brand-h)); min-height: 0 !important; overflow: hidden; }
+  .pl-canoe .pl-river, .pl-drunk .pl-arena { min-height: 0; }
+  .pl-drunk .pl-arena { flex: 1; aspect-ratio: auto; }
+}
+.pl-watch .watch-box.show-view { height: auto; }
+.aud-line b { color: #ffd23f; }
