@@ -77,7 +77,7 @@ export const CREW_SIZE = 3;
 /** How many pirates (by total score) get through to Drunk as Nails. */
 export const FINALISTS = 5;
 /** Grow Ho Ho: everyone on the winning team gets this bonus. */
-export const TOE_BONUS = 42;
+export const TOE_BONUS = 25;
 
 export interface PubPlayer {
   name: string;
@@ -90,14 +90,14 @@ export interface PubPlayer {
 
 /** A player's points so far (Grow Ho Ho + Toe Boats). Drunk as Nails starts everyone from zero. */
 export interface PlayerScore {
-  /** Grow Ho Ho: points for where they ranked among everyone (21–100). */
+  /** Grow Ho Ho: points for where they ranked among everyone (50–100). */
   toe?: number;
   /** …their rank (1 = most whitepaper points), out of toeOf. */
   toeRank?: number;
   toeOf?: number;
   /** Grow Ho Ho: the winning team's bonus. */
   bonus?: number;
-  /** Toe Boats: points for where their boat finished (50–100). */
+  /** Toe Boats: points for where their boat finished (25–100). */
   boat?: number;
   /** …their boat's place, out of boatOf. */
   boatPlace?: number;

@@ -5,14 +5,14 @@
 import { FINALISTS, type CanoeTeam, type PlayerScore, type PubState } from "./types.ts";
 
 /**
- * Grow Ho Ho: 100 points for the most whitepaper points, 21 for the fewest, spread evenly in
+ * Grow Ho Ho: 100 points for the most whitepaper points, 50 for the fewest, spread evenly in
  * between by rank (not by how many points). Pirates who tie share the points of the ranks they span.
  * Returns points and rank (1 = best) for each player.
  */
 export function rankPoints(raw: Record<string, number>): Record<string, { pts: number; rank: number }> {
   const pks = Object.keys(raw).sort((a, b) => raw[b] - raw[a]);
   const n = pks.length;
-  const at = (i: number) => (n === 1 ? 100 : 100 - (79 * i) / (n - 1));
+  const at = (i: number) => (n === 1 ? 100 : 100 - (50 * i) / (n - 1));
   const out: Record<string, { pts: number; rank: number }> = {};
   for (let i = 0; i < n; ) {
     let j = i;
@@ -27,13 +27,13 @@ export function rankPoints(raw: Record<string, number>): Record<string, { pts: n
 }
 
 /**
- * Toe Boats: 100 points for the first boat down to 50 for the last, on a quadratic curve that
+ * Toe Boats: 100 points for the first boat down to 25 for the last, on a quadratic curve that
  * drops fastest at the top (winning matters most). Every pirate in a boat gets its points.
  */
 export function boatPoints(place: number, boats: number) {
   if (boats <= 1) return 100;
   const x = (place - 1) / (boats - 1); // 0 first … 1 last
-  return Math.round(50 + 50 * (1 - x) ** 2);
+  return Math.round(25 + 75 * (1 - x) ** 2);
 }
 
 /** The boats in race order: finished ones by time, then the rest by how far they got. */

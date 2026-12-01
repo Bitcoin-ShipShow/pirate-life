@@ -207,7 +207,7 @@ function introText(s: PubState) {
   if (s.stage === "canoe") {
     const t = s.canoe!.teams[teamOf(s, me)];
     return `<div class="card"><p class="pl-next">Practice over</p><h1>The real race!</h1>${rankLine(s)}${t ? crewBox(s, t) : ""}
-      <p class="pl-howto">Win the race: the faster your boat, the more points (50–100).</p>
+      <p class="pl-howto">Win the race: the faster your boat, the more points (25–100).</p>
       <div class="plank-warn"><b>ONLY THE TOP ${FINALISTS} GET THROUGH</b><span>…by total points. Everyone else goes in the alligator pit.</span></div>
       ${waitSign("WAIT FOR THE HOST TO START THE RACE")}</div>`;
   }

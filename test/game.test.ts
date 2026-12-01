@@ -26,13 +26,13 @@ test("whitepaper words: points, plurals, little words", () => {
   assert.equal(checkWord("proof of work").ok && (checkWord("proof of work") as { word: string }).word, "proof");
 });
 
-test("scoring: rank points 21-100 with shared ties; boat points 50-100, steep at the top", () => {
+test("scoring: rank points 50-100 with shared ties; boat points 25-100, steep at the top", () => {
   const r = rankPoints({ a: 300, b: 200, c: 200, d: 0 });
-  assert.deepEqual([r.a.pts, r.b.pts, r.c.pts, r.d.pts], [100, 61, 61, 21]);
+  assert.deepEqual([r.a.pts, r.b.pts, r.c.pts, r.d.pts], [100, 75, 75, 50]);
   assert.equal(r.b.rank, 2);
   assert.equal(rankPoints({ solo: 5 }).solo.pts, 100);
   assert.equal(boatPoints(1, 10), 100);
-  assert.equal(boatPoints(10, 10), 50);
+  assert.equal(boatPoints(10, 10), 25);
   assert.ok(boatPoints(1, 10) - boatPoints(2, 10) > boatPoints(9, 10) - boatPoints(10, 10), "first place gap is the biggest");
   assert.equal(boatPoints(1, 1), 100);
 });
@@ -60,7 +60,7 @@ test("toenail: each word once per player, rank points + winners' bonus, the lowe
   assert.equal(g.s.result!.winner, 0);
   const sc = g.s.scores;
   assert.equal(sc[a.members[2]].toe, 100, "most whitepaper points: 100");
-  assert.equal(sc[a.members[2]].bonus, 42);
+  assert.equal(sc[a.members[2]].bonus, 25);
   assert.equal(sc[b.members[0]].bonus, 0);
   assert.equal(sc[b.members[0]].toeRank, 4);
   assert.equal(g.s.result!.plank!.length, 2);
@@ -111,7 +111,7 @@ test("toe boats: crews of 3, holding screen, practice run, then the race; top 5 
   assert.equal(r.order!.length, 3);
   const first = race.teams[r.order![0]].members[0];
   assert.equal(g.s.scores[first].boat, 100);
-  assert.equal(g.s.scores[race.teams[r.order![2]].members[0]].boat, 50);
+  assert.equal(g.s.scores[race.teams[r.order![2]].members[0]].boat, 25);
   assert.equal(r.pit!.length, 4, "9 racers, top 5 go on");
   assert.equal(pks.filter((pk) => !g.s.players[pk].out).length, 5);
   for (const pk of race.teams[r.order![0]].members) assert.ok(!g.s.players[pk].out, "the winning crew is through");
