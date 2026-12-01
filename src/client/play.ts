@@ -229,10 +229,16 @@ function rankLine(s: PubState) {
   return mine ? `<div class="rank-line">You're <b>#${mine.rank}</b> of ${st.length} · Total <b>${mine.total}</b></div>` : "";
 }
 
+/** The top 10, top 5 marked (as on the audience screen), with me highlighted. */
+function standingsList(s: PubState) {
+  const st = standings(s, alive(s)).slice(0, 10);
+  return `<div class="pl-lb"><b class="pl-lb-h">STANDINGS</b>${st.map((x) => `<div class="pl-lb-row${x.rank <= FINALISTS ? " in" : ""}${x.pk === me ? " me" : ""}"><span>${x.rank}</span>${face(s, x.pk)}<span class="n">${esc(x.pk === me ? "YOU" : nameOf(s, x.pk))}</span><b>${x.total}</b></div>${x.rank === FINALISTS && st.length > FINALISTS ? `<div class="pl-lb-cut">▲ TOP ${FINALISTS} GET THROUGH ▲</div>` : ""}`).join("")}</div>`;
+}
+
 function holdText(s: PubState) {
   if (s.stage === "canoe") {
     const t = s.canoe!.teams[teamOf(s, me)];
-    return `<div class="card"><p class="pl-next">Round 2</p><h1>Toe Boats</h1>${rankLine(s)}${t ? crewBox(s, t) : ""}
+    return `<div class="card"><p class="pl-next">Round 2</p><h1>Toe Boats</h1>${rankLine(s)}${standingsList(s)}${t ? crewBox(s, t) : ""}
       ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}</div>`;
   }
   return `<div class="card"><p class="pl-next">You made the final ${FINALISTS}!</p><h1>Drunk as Nails</h1>
@@ -377,7 +383,7 @@ $("#warm-form").addEventListener("submit", async (e) => {
 function warmOverText(s: PubState) {
   const w = s.warm!;
   const got = w.correct.includes(me);
-  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Grow Ho Ho</b>!</p>${plankWarning(s, Object.keys(s.players).length)}</div>`;
+  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Grow Ho Ho</b>!</p></div>`;
 }
 
 // ───── Game 1: words ─────

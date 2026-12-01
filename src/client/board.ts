@@ -170,13 +170,11 @@ function warmBoard(s: PubState) {
   $("#bd-panel").classList.add("see");
   const w = s.warm!;
   banner(null);
-  if (s.phase === "intro") return panel(`<h1 class="huge">Warm-up</h1>`);
-  // the question; then, once it's over, the answer and who got it
-  if (s.phase === "play") return panel(`<div class="warm-board-q">${esc(w.question)}</div>`);
+  // one layout throughout: the question stays put; who's got it fills in live; the answer at the end
   const n = w.correct.length;
-  panel(`<div class="warm-board-q">${esc(w.question)}</div><div class="warm-board-a">${esc(w.answer ?? "")}</div>
-    <div class="warm-board-count">✅ ${n ? `${n} pirate${n === 1 ? "" : "s"} got it!` : "Nobody got it!"}</div>
-    ${n ? who(s, w.correct) : ""}${plankWarning(s, Object.keys(s.players).length)}`);
+  const answer = s.phase === "over" ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : "";
+  const count = s.phase === "intro" ? "" : `<div class="warm-board-count">✅ ${n ? `${n} pirate${n === 1 ? "" : "s"} got it${s.phase === "over" ? "!" : " so far"}` : s.phase === "over" ? "Nobody got it!" : "Nobody's got it yet…"}</div>`;
+  panel(`<p class="pl-next">This is a warm-up round · no points</p><div class="warm-board-q">${esc(w.question)}</div>${answer}${count}${n ? who(s, w.correct) : ""}`);
 }
 
 setInterval(() => {
