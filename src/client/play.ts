@@ -236,7 +236,7 @@ function standingsList(s: PubState) {
   // outside the top 10? your own row goes at the bottom
   const mine = all.find((x) => x.pk === me);
   if (mine && mine.rank > 10) st.push(mine);
-  return `<div class="pl-lb"><b class="pl-lb-h">STANDINGS</b>${st.map((x) => `<div class="pl-lb-row${x.rank <= FINALISTS ? " in" : ""}${x.pk === me ? " me" : ""}"><span>${x.rank}</span>${face(s, x.pk)}<span class="n">${esc(x.pk === me ? "YOU" : nameOf(s, x.pk))}</span><b>${x.total}</b></div>${x.rank === FINALISTS && st.length > FINALISTS ? `<div class="pl-lb-cut">▲ TOP ${FINALISTS} GET THROUGH ▲</div>` : ""}`).join("")}</div>`;
+  return `<div class="pl-lb"><b class="pl-lb-h">STANDINGS</b>${st.map((x) => `<div class="pl-lb-row${x.rank <= FINALISTS ? " in" : ""}${x.pk === me ? " me" : ""}"><span>${x.rank}</span>${face(s, x.pk)}<span class="n">${esc(x.pk === me ? "YOU" : nameOf(s, x.pk))}</span><b>${x.total}</b></div>`).join("")}</div>`;
 }
 
 function holdText(s: PubState) {

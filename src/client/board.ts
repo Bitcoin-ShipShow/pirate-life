@@ -56,7 +56,7 @@ function plankWarning(s: PubState, n: number) {
 }
 
 /** The top 10 by total points (live during the race); the top 5 get through. */
-function leaderboard(s: PubState, title: string, cut = true) {
+function leaderboard(s: PubState, title: string, cut = false) {
   // (after the race, everyone who raced, including those now in the pit)
   const pks = s.stage === "canoe" && s.phase === "over" ? (s.canoe?.teams.flatMap((t) => t.members).filter((pk) => s.players[pk]) ?? []) : alive(s);
   const st = standings(s, pks).slice(0, 10);
