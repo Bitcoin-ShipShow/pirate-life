@@ -247,6 +247,7 @@ function holdText(s: PubState) {
       ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}</div>`;
   }
   return `<div class="card"><p class="pl-next">You made the final ${FINALISTS}!</p><h1>Drunk as Nails</h1>
+    <div class="final5"><b>FINAL ${FINALISTS}</b><span>SCORES RESET</span><span class="every">EVERY PIRATE FOR THEMSELVES</span></div>
     <p class="pl-howto">First, a practice round with just your own pirate.</p>
     ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND")}</div>`;
 }

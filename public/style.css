@@ -720,3 +720,8 @@ body.watch-wide .watch-box { aspect-ratio: 16 / 10; }
 .boat-how b { font: 900 18px "Arial Black", Arial, sans-serif; color: #ffd23f; letter-spacing: .05em; }
 .boat-how.big { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 36px; font-size: 32px; padding: 12px 30px; max-width: 1600px; }
 @media (min-width: 900px) { .pl-watch .watch-box { aspect-ratio: 16 / 10; } }
+.final5 { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 8px 0; padding: 10px; background: rgba(6, 23, 38, .88); border: 4px solid #ffd23f; text-align: center; }
+.final5 b { font: 900 clamp(28px, 9vw, 44px)/1 "Arial Black", Arial, sans-serif; color: #ffd23f; text-shadow: 0 3px 0 #000; }
+.final5 span { font: 900 clamp(18px, 5.5vw, 26px) Arial, sans-serif; color: #fff; }
+.final5 .every { margin: 2px 0 0; font-size: clamp(18px, 5.5vw, 26px); }
+.final5.big { padding: 14px 50px; } .final5.big b { font-size: 84px; } .final5.big span, .final5.big .every { font-size: 46px; }
