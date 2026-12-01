@@ -154,9 +154,9 @@ export class Game {
       this.changed();
       return { ok: true, message: `aboard: ${existing.name}` };
     }
-    // after the show has started, newcomers watch
-    const late = this.s.stage !== "lobby";
-    this.s.players[pk] = { name: this.uniqueName(name, pk), joinedAt: this.now(), picture: avatar ?? `/avatars/${1 + Math.floor(this.random() * 16)}.svg`, ...(opts.bot ? { bot: true } : {}), ...(late ? { out: "late" as const } : {}) };
+    // once the show has started, nobody new can join
+    if (this.s.stage !== "lobby") throw new GameError("The show has already started, so no new pirates can join. Watch along on the stream!");
+    this.s.players[pk] = { name: this.uniqueName(name, pk), joinedAt: this.now(), picture: avatar ?? `/avatars/${1 + Math.floor(this.random() * 16)}.svg`, ...(opts.bot ? { bot: true } : {}) };
     this.changed();
     return { ok: true, message: `aboard: ${this.s.players[pk].name}` };
   }

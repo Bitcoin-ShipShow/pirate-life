@@ -142,7 +142,8 @@ test("river: same seed, same river; bitcoins speed you up; barges slow you down"
   const b = { d: g0.d - 4, x: r1.bargeX(g0, 1), h: 0, steer: 0, v: 11 };
   const hit = r1.step(b, 0, 0.05, new Set(), 1);
   assert.equal(hit.barge, true);
-  assert.ok(b.v < 4);
+  assert.ok(b.v <= 6, "slowed down");
+  assert.equal(r1.step(b, 0, 0.05, new Set(), 1.05).barge, false, "can't be hit again straight away");
 });
 
 test("arena: a nail sloping towards your pirate sends drinks into their mouth", () => {
@@ -197,11 +198,11 @@ test("the slider moves your toenail in the Drunk as Nails", () => {
   assert.equal(a.nails[a.pirates.indexOf(pks[0])], nailX(1));
 });
 
-test("late joiners watch", () => {
-  const { g } = setup(4);
+test("nobody new can join once the show has started (players already in can still rename)", () => {
+  const { g, pks } = setup(4);
   g.next();
-  g.join("late".padEnd(64, "0"), "Latecomer");
-  assert.equal(g.s.players["late".padEnd(64, "0")].out, "late");
+  assert.throws(() => g.join("late".padEnd(64, "0"), "Latecomer"), /already started/);
+  assert.equal(g.join(pks[0], "New Name").ok, true);
 });
 
 test("practice mode: nobody is knocked out, and everyone plays every game", () => {

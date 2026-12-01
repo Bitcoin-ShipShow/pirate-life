@@ -93,7 +93,7 @@ export class ShowView {
       // the film: the lowest scorers walk the plank, the nails shatter into boats, the crews hop aboard
       const crews = (s.result?.crews ?? []).map((seeds) => ({ seeds }));
       // (the film starts once the big stats box has shrunk away)
-      this.toe!.playFilm(s.deadline + STATS_MS, crews, { nailLens: toe.teams.map((t) => nailLength(t.score, toe.scale)), captions: BOATS_CAPTIONS, plank: s.result?.plank ?? [] });
+      this.toe!.playFilm(s.deadline + STATS_MS, crews, { nailLens: toe.teams.map((t) => nailLength(t.score, toe.scale)), captions: BOATS_CAPTIONS, plank: s.result?.plank ?? [], plankNames: (s.result?.plank ?? []).map((pk) => nameOf(s, pk)) });
     } else {
       this.toe!.stopFilm();
       this.toe!.update(s);
@@ -115,7 +115,7 @@ export class ShowView {
     const running = (s.phase === "play" || s.phase === "practice") && serverNow() >= s.goAt;
     const rt = running || s.phase === "over" ? Math.min(raceTime(s), (s.deadline - s.goAt) / 1000) : 0;
     const boats = c.teams.map((tm) => boatNow(river, tm.boat, c.simAt, running, s.goAt));
-    const scale = Math.max(14, Math.min(w / 40, h / 24));
+    const scale = Math.max(14, Math.min(w / 46, h / 26));
     const leadD = Math.max(...boats.map((b) => b.d), 0);
     const camY = h * 0.4;
     const cam = { d: leadD, x: river.center(leadD - 6), y: camY, scale };

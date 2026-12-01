@@ -51,6 +51,7 @@
       <button class="btn primary">ANSWER</button>
     </form>
     <div id="warm-say" class="warm-say"></div>
+    <div id="warm-who" class="warm-who pl-aboard"></div>
   </section>
 
   <!-- Game 1 -->
@@ -80,7 +81,7 @@
       </div>
     </div>
     <div class="steer">
-      <div class="steer-call">HELP STEER YOUR BOAT WITH THE SLIDER<span class="steer-arrow">⬇</span></div>
+      <div class="steer-call">STEER WITH THE SLIDER <span class="steer-arrow">⬇</span></div>
       <div class="steer-track" id="steer-track">
         <div id="steer-mates"></div>
         <input id="steer" type="range" min="-100" max="100" value="0" step="1" aria-label="Steer">
@@ -110,7 +111,13 @@
   <section data-show="watch" class="pl-watch">
     <div class="watch-h" id="watch-h"></div>
     <div id="watch-box" class="watch-box"></div>
-    <div id="watch-wait" class="wait-sign" hidden>WAIT FOR THE NEXT ROUND</div>
+    <div id="watch-wait" class="wait-sign off" style="display:none">WAIT FOR THE NEXT ROUND</div>
+  </section>
+
+  <!-- knocked out: the audience's screen -->
+  <section data-show="audience" class="pl-audience">
+    <div class="aud-line">You were eliminated. You're in the audience now.</div>
+    <div id="aud-box" class="aud-box"></div>
   </section>
 
   <section id="claim" class="card claim-card" hidden>

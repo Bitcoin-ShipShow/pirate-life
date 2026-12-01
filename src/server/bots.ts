@@ -1,5 +1,6 @@
-// Practice pirates for testing: they join, type whitepaper words, steer at coins and spin the
-// wheel, so a lab test with a few phones still feels like a full show.
+// Practice pirates for testing: they join, type whitepaper words, steer and wave their toenails,
+// so a test with a few phones still feels like a full show. They're deliberately dumb, so a real
+// player can beat them to the final.
 
 import { randomBytes } from "node:crypto";
 import type { Game } from "./game.ts";
@@ -68,15 +69,15 @@ export class Bots {
   }
 
   private answer(b: Bot, now: number) {
-    b.nextAt = now + 2000 + Math.random() * 4000;
+    b.nextAt = now + 3000 + Math.random() * 5000;
     const right = this.game.s.quiz?.answer.split("/")[0] ?? "";
-    this.game.answer(b.pk, Math.random() < 0.45 ? right : ["no idea", "satoshi", "a parrot", "42"][Math.floor(Math.random() * 4)]);
+    this.game.answer(b.pk, Math.random() < 0.25 ? right : ["no idea", "satoshi", "a parrot", "42"][Math.floor(Math.random() * 4)]);
   }
 
   private word(b: Bot, now: number) {
-    b.nextAt = now + 1200 + Math.random() * 2200;
+    b.nextAt = now + 3000 + Math.random() * 4000;
     const roll = Math.random();
-    const w = roll < 0.12 ? JUNK[Math.floor(Math.random() * JUNK.length)] : roll < 0.8 ? ALL_WORDS[Math.floor(Math.random() * 80)] : ALL_WORDS[Math.floor(Math.random() * ALL_WORDS.length)];
+    const w = roll < 0.45 ? JUNK[Math.floor(Math.random() * JUNK.length)] : roll < 0.8 ? ALL_WORDS[Math.floor(Math.random() * 80)] : ALL_WORDS[Math.floor(Math.random() * ALL_WORDS.length)];
     this.game.word(b.pk, w);
   }
 
@@ -98,8 +99,8 @@ export class Bots {
       const bx = r.bargeX(barge, raceT + (barge.d - t.boat.d) / 11);
       if (Math.abs(aim - bx) < 5) aim = bx + (t.boat.x < bx ? -6 : 6);
     }
-    // a sloppy helmsman: right idea, wobbly hands
-    const v = Math.max(-1, Math.min(1, (aim - t.boat.x) / 6 - t.boat.h * 0.8 + (Math.random() - 0.5) * 0.6));
+    // a hopeless helmsman: half the time the right idea, always wobbly hands
+    const v = Math.max(-1, Math.min(1, (Math.random() < 0.5 ? (aim - t.boat.x) / 6 - t.boat.h * 0.8 : (Math.random() - 0.5) * 2) + (Math.random() - 0.5) * 1.2));
     this.game.steer(b.pk, v);
   }
 
@@ -114,7 +115,9 @@ export class Bots {
     if (i < 0) return;
     const mouth = mouthOf(b.pk, i, a.pirates.length);
     const falling = a.drinks.filter((x) => x.y < NAIL_Y - 4).sort((p, q) => q.y - p.y)[0];
-    const target = falling ? falling.x + (falling.x < mouth.x ? -3 : 3) * (0.5 + Math.random()) : mouth.x + (Math.random() - 0.5) * 30;
+    // mostly flails about; now and then aims at a drink
+    b.nextAt = now + 400 + Math.random() * 900;
+    const target = falling && Math.random() < 0.3 ? falling.x + (falling.x < mouth.x ? -3 : 3) * (0.5 + Math.random()) : Math.random() * W;
     this.game.steer(b.pk, Math.max(-1, Math.min(1, (target - W / 2) / (W / 2 - 7))));
   }
 }

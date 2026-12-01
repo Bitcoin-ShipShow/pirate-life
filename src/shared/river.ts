@@ -16,7 +16,9 @@ export const BOOST = 6;
 /** How fast the speed eases back to cruising (per second). */
 const SETTLE = 0.9;
 /** Speed right after hitting a barge. */
-const HIT_SPEED = 2.5;
+const HIT_SPEED = 6;
+/** After hitting a barge, a boat slides past barges for this long (s), so it can never get pinned. */
+const GHOST_S = 1.5;
 /** Fastest the heading can be, either way (radians, ~43°). */
 export const MAX_HEADING = 0.75;
 /** How quickly the boat swings round to where the crew is steering (per second). */
@@ -26,8 +28,8 @@ export const BOAT_HALF_LENGTH = 3;
 /** A bitcoin is picked up within this distance across / along. */
 export const PICKUP_X = 2.4;
 export const PICKUP_D = 2.4;
-export const BARGE_HALF_WIDTH = 2.8;
-export const BARGE_HALF_LENGTH = 5;
+export const BARGE_HALF_WIDTH = 2.2;
+export const BARGE_HALF_LENGTH = 4;
 
 /** The course is sized so a boat cruising flat out takes the race time minus this (s). */
 export const SLACK_SECONDS = 12;
@@ -86,7 +88,8 @@ export class River {
     }
     let bi = 0;
     for (let d = 45 + r() * 15; d < length - 15; d += 38 + r() * 30) {
-      const room = this.halfWidth(d) - BARGE_HALF_WIDTH - 0.8;
+      // a barge never drifts close enough to a bank to close the river: there's always a boat-wide gap
+      const room = Math.max(0, this.halfWidth(d) - BARGE_HALF_WIDTH - 2 * BOAT_HALF_WIDTH - 1.5);
       this.barges.push({ id: bi, d, bank: (bi + Math.floor(seed % 5)) % BANKS.length, amp: room * (0.35 + r() * 0.6), per: 5 + r() * 5, ph: r() * Math.PI * 2 });
       bi++;
     }
@@ -100,7 +103,7 @@ export class River {
   }
 
   halfWidth(d: number) {
-    return 10.5 + 2.5 * Math.sin(d / 31 + this.p[3]) + 1.2 * Math.sin(d / 13 + this.p[4]);
+    return 14.5 + 2.5 * Math.sin(d / 31 + this.p[3]) + 1.2 * Math.sin(d / 13 + this.p[4]);
   }
 
   /** Where a barge is across the river at race time t (s). */
@@ -144,7 +147,7 @@ export class River {
     }
     // central bank barges: bounce off to the nearer side, nearly stopped
     let barge = false;
-    for (const g of this.barges) {
+    for (const g of b.ghost !== undefined && t < b.ghost ? [] : this.barges) {
       if (g.d > b.d + BARGE_HALF_LENGTH + BOAT_HALF_LENGTH) break;
       if (Math.abs(g.d - b.d) >= BARGE_HALF_LENGTH + BOAT_HALF_LENGTH) continue;
       const gx = this.bargeX(g, t);
@@ -155,7 +158,9 @@ export class River {
       if (clampBank()) b.x = gx - side * (reach + 0.05); // no room that side: squeeze out the other
       b.v = Math.min(b.v, HIT_SPEED);
       b.h *= 0.3;
+      b.ghost = t + GHOST_S;
       barge = true;
+      break;
     }
     if (barge) bumped = true;
     if (bumped) b.bump = t;

@@ -22,6 +22,7 @@ for (const p of [board, ...phones]) p.on("pageerror", (e) => errors.push(String(
 await host("reset").catch(() => {});
 await host("bots/clear");
 await host("players/clear");
+if (process.env.WARMUP) await host("quiz", { question: "What is the name of our ship?", answer: "Sea Ostrich" });
 await host("settings", { countdownSeconds: 1, toenailSeconds: 15, canoeSeconds: 40, canoePracticeSeconds: 15, drunkLimit: 30, drunkPracticeSeconds: 12, knockouts: true });
 await board.goto(`${BASE}/board`);
 for (const [i, p] of phones.entries()) {
@@ -47,6 +48,22 @@ const until = async (fn, ms = 120_000) => {
 };
 await shot("01-lobby");
 
+// Warm-up (only if WARMUP is set)
+if (process.env.WARMUP) {
+  await host("next");
+  await wait(800);
+  await shot("01b-warm-intro");
+  await host("next");
+  await wait(2500);
+  await phones[0].fill("#warm-answer", "Sea Ostrich");
+  await phones[0].press("#warm-answer", "Enter");
+  await wait(6000);
+  await shot("01c-warm-play");
+  await until((s) => s.phase === "over");
+  await wait(800);
+  await shot("01d-warm-over");
+}
+
 // Round 1
 await host("next");
 await wait(700);
@@ -55,7 +72,7 @@ await host("next");
 await wait(1500);
 const words = ["transaction", "block", "hash", "node", "proof", "network", "merkle", "nonce"];
 for (const w of words) {
-  for (const p of phones) {
+  for (const p of process.env.ONE_TYPER ? phones.slice(0, 1) : phones) {
     if ((await p.evaluate(() => document.body.dataset.screen)) !== "toenail") continue;
     await p.fill("#word", w);
     await p.press("#word", "Enter");
@@ -65,10 +82,10 @@ for (const w of words) {
 await shot("03-toe-play");
 await until((s) => s.phase === "over");
 await wait(1500);
-await shot("04-toe-plank");
-await wait(3000);
-await shot("05-toe-shatter");
-await wait(4500);
+await shot("04-toe-stats");
+await wait(5500);
+await shot("05-toe-plank");
+await wait(9000);
 await shot("06-toe-boats");
 
 // Round 2

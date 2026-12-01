@@ -540,8 +540,9 @@ export function drawGloveNail(ctx: CanvasRenderingContext2D, x: number, y: numbe
     ctx.font = `900 ${Math.max(11, unit * 3)}px Arial, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    const lx = x - dir * h * 1.3, ly = y - h * 1.55;
     const tw = ctx.measureText(opts.label).width + unit * 2;
+    const cw = ctx.canvas.width / Math.min(2, devicePixelRatio || 1);
+    const lx = Math.max(tw / 2 + 4, Math.min(cw - tw / 2 - 4, x - dir * h * 1.3)), ly = y - h * 1.55;
     ctx.fillStyle = opts.me ? "#ffd23f" : "rgba(6,23,38,.85)";
     ctx.fillRect(lx - tw / 2, ly - unit * 3.6, tw, unit * 3.8);
     ctx.fillStyle = opts.me ? "#111" : (opts.color ?? "#fff");

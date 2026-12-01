@@ -255,6 +255,7 @@ export class ToeScene {
     requestAnimationFrame(loop);
   }
   private nailFill = "";
+  private plankNames: string[] = [];
 
   private setFace(level: number, say?: string) {
     if (level !== this.faceLevel) {
@@ -288,7 +289,8 @@ export class ToeScene {
    * nails snap off, fly up, shatter into one piece per boat, the pieces splash down as canoes and
    * the crews hop in. `final` jumps straight to the last frame (the background before Toe Boats).
    */
-  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; captions?: string[]; myBoat?: number; plank?: string[] } = {}) {
+  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; captions?: string[]; myBoat?: number; plank?: string[]; plankNames?: string[] } = {}) {
+    this.plankNames = opts.plankNames ?? [];
     const plank = opts.plank ?? [];
     const key = `${start}:${opts.final}:${opts.myBoat}:${plank.join(",")}:${crews.map((c) => c.seeds.join(",") + c.color).join("|")}`;
     if (this.film?.key === key) return;
@@ -596,7 +598,10 @@ export class ToeScene {
     }
     void t;
     this.cam(1350, 690, 1250); // (the plank sits low on screen, clear of the result banner)
-    this.setCaption("WALK THE PLANK!", e > 300);
+    // dramatic: "SO-AND-SO… AND SO-AND-SO… WALK THE PLANK!"
+    const names = this.plankNames.map((n) => n.toUpperCase());
+    const who = names.length ? `${names.join("… AND ")}… ` : "";
+    this.setCaption(`${who}${names.length === 1 ? "WALKS" : "WALK"} THE PLANK!`, e > 300);
   }
 }
 
@@ -634,8 +639,7 @@ export class BeachScene {
           <linearGradient id="bnail" x1="0" x2="1"><stop offset="0" stop-color="#f3e7b0"/><stop offset=".55" stop-color="#e2cf86"/><stop offset="1" stop-color="#b89b4c"/></linearGradient>
         </defs>
         <image href="/art/beach.webp" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
-        <g class="pit"><ellipse cx="${PIT.x}" cy="${PIT.y}" rx="${PIT.rx}" ry="${PIT.ry}" fill="url(#pitg)" stroke="#4a3010" stroke-width="6"/>
-          <text x="${PIT.x}" y="${PIT.y - PIT.ry - 14}" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="34" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke">ALLIGATOR PIT</text></g>
+        <g class="pit"><ellipse cx="${PIT.x}" cy="${PIT.y}" rx="${PIT.rx}" ry="${PIT.ry}" fill="url(#pitg)" stroke="#4a3010" stroke-width="6"/></g>
         <g class="gators"></g>
         <g class="victims"></g>
         <g class="finals"></g>

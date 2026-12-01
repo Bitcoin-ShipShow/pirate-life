@@ -8,19 +8,19 @@
 import type { Arena, Drink } from "./types.ts";
 import { CREW_ASPECT, CREW_MOUTH, crewOf } from "./crew.ts";
 
-/** The arena (units): 120 wide, 100 tall, y down. */
-export const W = 120;
+/** The arena (units): 200 wide (as wide as the board screen), 100 tall, y down. */
+export const W = 200;
 export const H = 100;
 /** The nails ride along this line. */
-export const NAIL_Y = 50;
-export const NAIL_LEN = 18;
+export const NAIL_Y = 40;
+export const NAIL_LEN = 20;
 /** How thick a nail is (for bouncing), and a drink's radius. */
 export const NAIL_R = 1.1;
 export const DRINK_R = 2.6;
 /** The pirates stand on the floor, this tall. */
-export const PIRATE_H = 30;
+export const PIRATE_H = 44;
 /** A drink this close to a pirate's mouth goes in. */
-export const CATCH_R = 4;
+export const CATCH_R = 5;
 const WALL_BOUNCE = 0.8;
 const NAIL_BOUNCE = 0.35;
 const MAX_DRINKS = 40;
@@ -39,7 +39,7 @@ export interface ArenaFeel {
 }
 /** The final: fast. Practice: slow. */
 export function feel(practice: boolean, pirates: number): ArenaFeel {
-  return practice ? { g: 20, rate: 0.9 } : { g: 42, rate: 0.8 + 0.6 * pirates };
+  return practice ? { g: 20, rate: 1.1 } : { g: 42, rate: 0.8 + 0.6 * pirates };
 }
 
 /** Where pirate `i` of `n` stands (their middle, across). */
@@ -98,12 +98,15 @@ export function stepArena(a: Arena & { nextId?: number }, dt: number, f: ArenaFe
 
 /** One drink: fall, bounce off the walls and the nails. (Pages use this to smooth between updates.) */
 export function moveDrink(d: Drink, dt: number, g: number, nails: { x1: number; y1: number; x2: number; y2: number }[]) {
+  // once a drink has bounced off a toenail, it only bounces off that toenail (no juggling in mid-air)
   d.vy += g * dt;
   d.x += d.vx * dt;
   d.y += d.vy * dt;
   if (d.x < DRINK_R) (d.x = DRINK_R), (d.vx = Math.abs(d.vx) * WALL_BOUNCE);
   if (d.x > W - DRINK_R) (d.x = W - DRINK_R), (d.vx = -Math.abs(d.vx) * WALL_BOUNCE);
-  for (const s of nails) {
+  for (let i = 0; i < nails.length; i++) {
+    if (d.n !== undefined && d.n !== i) continue;
+    const s = nails[i];
     const ex = s.x2 - s.x1, ey = s.y2 - s.y1;
     const t = Math.max(0, Math.min(1, ((d.x - s.x1) * ex + (d.y - s.y1) * ey) / (ex * ex + ey * ey)));
     const px = s.x1 + t * ex, py = s.y1 + t * ey;
@@ -115,6 +118,7 @@ export function moveDrink(d: Drink, dt: number, g: number, nails: { x1: number; 
     else (nx /= dist), (ny /= dist);
     d.x = px + nx * reach;
     d.y = py + ny * reach;
+    d.n = i;
     const vn = d.vx * nx + d.vy * ny;
     if (vn < 0) {
       d.vx -= (1 + NAIL_BOUNCE) * vn * nx;

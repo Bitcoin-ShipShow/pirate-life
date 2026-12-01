@@ -52,7 +52,7 @@ const howto = (h: string | null) => set("#bd-howto", h);
 
 function plankWarning(s: PubState, n: number) {
   const k = plankCount(n, s.settings.knockouts);
-  return k ? `<div class="plank-warn big"><b>⚠ ${k} PIRATE${k === 1 ? "" : "S"} WILL WALK THE PLANK AFTER ROUND 1</b><span>the ${k === 1 ? "lowest scorer" : `${k} lowest scorers`} · ${n} pirates aboard, and the boats hold 3 each</span></div>` : "";
+  return k ? `<div class="plank-warn big"><b>⚠ ${k} PIRATE${k === 1 ? "" : "S"} WILL WALK THE PLANK AFTER ROUND 1</b><span>the ${k === 1 ? "lowest score" : "two lowest scores"}</span></div>` : "";
 }
 
 /** The top 10 by total points (live during the race); the top 5 get through. */
@@ -70,6 +70,7 @@ function render(s: PubState) {
   document.body.dataset.phase = s.phase;
   $("#bd-title").textContent = s.stage === "lobby" || s.stage === "done" ? "" : `${STAGE_TITLE[s.stage]}${s.phase === "practice" ? " · PRACTICE" : ""}`;
   $("#bd-join").classList.toggle("big", s.stage === "lobby");
+  $("#bd-join").hidden = s.stage !== "lobby"; // nobody can join once the show has started
   set("#bd-lb", null);
   set("#bd-stats", null);
   set("#bd-wait", null);
@@ -112,11 +113,7 @@ function render(s: PubState) {
   }
   if (s.stage === "drunk") {
     if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🍺 Bump drinks to your pirate with the toenail</span><span>🎚️ Move the toenail with the slider</span><span>🤮 First to puke is the Grand Shipshow Champion!</span>`);
-    else {
-      const d = s.drunk!;
-      const rows = Object.entries(d.drinkers).sort((a, b) => b[1].total - a[1].total).map(([pk, k], i) => `<div class="lb in"><span class="lb-r">${i + 1}</span>${face(s, pk)}<span class="lb-n">${esc(nameOf(s, pk))}</span><b>${k.total}</b></div>`).join("");
-      set("#bd-lb", `<h3>DRINKS · ${s.settings.drunkLimit} TO PUKE</h3>${rows}`);
-    }
+
   }
   if (s.phase === "over" && s.result) {
     const r = s.result;
@@ -174,11 +171,12 @@ function warmBoard(s: PubState) {
   $("#bd-panel").classList.add("see");
   const w = s.warm!;
   banner(null);
-  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up</p><h1 class="huge">Get ready!</h1><p class="bd-sub">You're going to get a question. Type the answer in the text box that appears on your device.<br><small>No points, just for fun.</small></p>`);
+  if (s.phase === "intro") return panel(`<h1 class="huge">Warm-up</h1>`);
+  // the question; then, once it's over, the answer and who got it
+  if (s.phase === "play") return panel(`<div class="warm-board-q">${esc(w.question)}</div>`);
   const n = w.correct.length;
-  panel(`<p class="pl-next">Warm-up</p><div class="warm-board-q">${esc(w.question)}</div>
-    ${s.phase === "over" ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : ""}
-    <div class="warm-board-count">✅ ${n} pirate${n === 1 ? "" : "s"} got it${s.phase === "play" ? "" : "!"}</div>
+  panel(`<div class="warm-board-q">${esc(w.question)}</div><div class="warm-board-a">${esc(w.answer ?? "")}</div>
+    <div class="warm-board-count">✅ ${n ? `${n} pirate${n === 1 ? "" : "s"} got it!` : "Nobody got it!"}</div>
     ${n ? who(s, w.correct) : ""}`);
 }
 

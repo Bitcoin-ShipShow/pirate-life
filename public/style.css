@@ -654,3 +654,32 @@ body[data-stage="lobby"] .bd-brand img, body[data-phase="intro"] .bd-brand img, 
   body[data-screen="msg"] .brand-strip, body[data-screen="join"] .brand-strip { font-size: 58px; } body[data-screen="msg"] .brand-strip img, body[data-screen="join"] .brand-strip img { height: 76px; }
 }
 .bd-wait { bottom: auto; top: 225px; }
+/* knocked out: the board itself, with one line above it */
+body[data-screen="audience"] [data-show="audience"] { display: flex; }
+.pl-audience { flex-direction: column; gap: 8px; padding: 10px; min-height: calc(100dvh - var(--brand-h)); }
+.aud-line { text-align: center; font: 900 clamp(18px, 5vw, 26px)/1.25 Arial, sans-serif; color: #fff; background: rgba(6, 23, 38, .9); border: 3px solid var(--gold); padding: 8px 10px; }
+.aud-box { position: relative; width: 100%; max-width: calc((100dvh - var(--brand-h) - 90px) * 16 / 9); margin: 0 auto; aspect-ratio: 16 / 9; border: 3px solid var(--gold); background: #000; }
+.aud-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* after round 1 on phones: the big stats sit on top as an overlay, so the screen underneath never moves */
+body.toe-stats-big .watch-h { min-height: 0; display: block; border-width: 3px; border-color: var(--gold); background: var(--sea-mid); box-shadow: none; }
+body.toe-stats-big .watch-box { display: block; }
+body.toe-stats-big .toe-res .res-small { display: block; }
+body.toe-stats-big .toe-res .res-big { position: fixed; z-index: 50; inset: calc(var(--brand-h) + 10px) 10px 10px; justify-content: center; align-items: center; padding: 20px; border: 6px solid #ffd23f; background: radial-gradient(ellipse at 50% 30%, #1e4f7a, #0b1f33 75%); box-shadow: 0 0 40px rgba(255, 210, 63, .45); }
+.toe-res .res-small { animation: none; }
+.wait-sign.off { visibility: hidden; }
+.rank-line { margin: 6px 0 4px; text-align: center; font: 900 clamp(22px, 6.5vw, 30px) Arial, sans-serif; color: #fff; background: rgba(30, 111, 166, .55); border: 3px solid #6bc4ff; padding: 6px 8px; }
+.rank-line b { color: #ffd23f; }
+/* the warm-up: who got it right */
+.warm-who { justify-content: center; background: rgba(6, 23, 38, .8); padding: 8px; }
+.warm-who:empty { display: none; }
+.warm-who b { width: 100%; text-align: center; color: #6dff9c; }
+/* Toe Boats on phones: a much bigger river view */
+.pl-canoe .pl-river { flex: 1; min-height: 58vh; }
+.pl-canoe .steer-call { font-size: clamp(16px, 4.6vw, 20px); padding: 4px 8px; }
+.pl-canoe .steer-call .steer-arrow { display: inline-block; font-size: 1.1em; }
+.pl-canoe .rank-chip { font-size: clamp(16px, 4.6vw, 20px); padding: 3px 6px; }
+.pl-canoe .rank-chip small { font-size: 12px; }
+.pl-canoe .steer-ends { display: none; }
+.pl-canoe .steer-track { padding-top: 18px; }
+/* Drunk as Nails on phones: the wider arena */
+.pl-drunk .pl-arena { aspect-ratio: 204 / 116; }

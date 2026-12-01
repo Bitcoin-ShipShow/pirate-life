@@ -166,6 +166,8 @@ export interface Boat {
   bump?: number;
   /** Grabbed a bitcoin at (race seconds). */
   boost?: number;
+  /** Just hit a barge: slides past barges until (race seconds). */
+  ghost?: number;
   /** Crossed the finish line at (race seconds). */
   fin?: number;
 }
@@ -190,6 +192,8 @@ export interface CanoeState {
 // ───── Game 3: Drunk as Nails (drinks fall, toenails bat them to your pirate) ─────
 export interface Drink {
   id: number;
+  /** The toenail (pirate index) it bounced off first: it only bounces off that one after. */
+  n?: number;
   /** Which drink (see shared/arena.ts DRINKS). */
   k: number;
   x: number;
