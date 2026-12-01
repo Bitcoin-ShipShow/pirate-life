@@ -820,7 +820,9 @@ export class BeachScene {
     else {
       const u = ease(clamp((e - done) / 1400));
       let to = { x: 820, y: 640, w: 1250 };
-      if (me) to = { x: me.spot.x + 30, y: me.spot.y - 120, w: 700 };
+      // (zoom right in on your own pirate only on a narrow phone picture; wide screens keep the whole line)
+      const narrow = this.el.clientWidth / Math.max(1, this.el.clientHeight) < 1.5;
+      if (me) to = narrow ? { x: me.spot.x + 30, y: me.spot.y - 120, w: 700 } : { x: 820, y: 640, w: 1250 };
       this.cam(lerp(800, to.x, u), lerp(600, to.y, u), lerp(1500, to.w, u));
     }
     const text = all < this.film.pit ? "INTO THE ALLIGATOR PIT!" : e > done + 600 ? (me ? this.captions.me : this.captions.all) : "";

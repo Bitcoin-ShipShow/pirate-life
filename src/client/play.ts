@@ -206,8 +206,7 @@ function introText(s: PubState) {
   }
   if (s.stage === "canoe") {
     const t = s.canoe!.teams[teamOf(s, me)];
-    return `<div class="card"><p class="pl-next">Practice over</p><h1>The real race!</h1>${rankLine(s)}${t ? crewBox(s, t) : ""}
-      <p class="pl-howto">Win the race: the faster your boat, the more points (25–100).</p>
+    return `<div class="card"><p class="pl-next">Practice over</p><h1>The real race!</h1>${t ? crewBox(s, t) : ""}
       <div class="plank-warn"><b>ONLY THE TOP ${FINALISTS} GET THROUGH</b><span>…by total points. Everyone else goes in the alligator pit.</span></div>
       ${waitSign("WAIT FOR THE HOST TO START THE RACE")}</div>`;
   }
@@ -242,7 +241,9 @@ function standingsList(s: PubState) {
 function holdText(s: PubState) {
   if (s.stage === "canoe") {
     const t = s.canoe!.teams[teamOf(s, me)];
-    return `<div class="card"><p class="pl-next">Round 2</p><h1>Toe Boats</h1>${rankLine(s)}${standingsList(s)}${t ? crewBox(s, t) : ""}
+    return `<div class="card"><p class="pl-next">Round 2</p><h1>Toe Boats</h1>${rankLine(s)}${t ? crewBox(s, t) : ""}
+      <div class="boat-how"><b>HOW TO PLAY</b><span>🏁 Win the race.</span><span>🎚️ You and your crew steer together with the slider.</span><span>₿ Hit bitcoin to speed up.</span><span>🚢 Steer around the central bank barges.</span></div>
+      ${standingsList(s)}
       ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}</div>`;
   }
   return `<div class="card"><p class="pl-next">You made the final ${FINALISTS}!</p><h1>Drunk as Nails</h1>
@@ -311,7 +312,8 @@ function fitWatch() {
   const room = innerHeight - (wide ? 0 : $("#watch-h").offsetHeight) - 40 - brandH() - ($("#watch-wait").offsetHeight + 8);
   // (on phones the picture always takes the full width: the page may scroll a little)
   const full = box.parentElement!.clientWidth - (wide ? $("#watch-h").offsetWidth + 50 : 20);
-  const w = Math.max(200, wide ? Math.min(full, room * 1.6) : full);
+  const desktop = matchMedia("(min-width: 900px)").matches;
+  const w = Math.max(200, desktop ? Math.min(full, room * 1.6) : full);
   box.style.width = `${Math.floor(w)}px`;
 }
 addEventListener("resize", () => document.body.dataset.screen === "watch" && fitWatch());
@@ -463,7 +465,7 @@ function canoe(s: PubState) {
   }
   $("#canoe-team").textContent = t.name;
   $("#canoe-team").style.setProperty("--tc", t.color);
-  $("#canoe-howto").hidden = !c.practice;
+  $("#canoe-howto").hidden = true; // (the instructions come before the practice, on the waiting screen)
   document.body.classList.toggle("practice", c.practice);
   if (!lane) {
     lane = autoCanvas($("#canoe-box"));

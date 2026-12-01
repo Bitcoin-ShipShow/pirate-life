@@ -107,8 +107,7 @@ function render(s: PubState) {
   if (toeOver && !statsBig) set("#bd-lb", leaderboard(s, "STANDINGS", false));
   set("#bd-wait", toeOver && since >= STATS_MS + toeFilmTimes(s.result?.plank?.length ?? 0, alive(s).length).second ? "WAIT FOR THE NEXT ROUND" : null);
   if (s.stage === "canoe") {
-    if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🏁 Win the race</span><span>🎚️ Crews steer together with the slider</span><span>₿ Hit bitcoin to speed up</span><span>🚢 Steer around central bank barges</span>`);
-    else if (s.phase === "play" || (s.phase === "over" && serverNow() < s.deadline + BEACH_AFTER)) set("#bd-lb", leaderboard(s, s.phase === "over" ? "FINAL STANDINGS" : "LIVE STANDINGS"));
+    if (s.phase === "play" || (s.phase === "over" && serverNow() < s.deadline + BEACH_AFTER)) set("#bd-lb", leaderboard(s, s.phase === "over" ? "FINAL STANDINGS" : "LIVE STANDINGS"));
   }
   if (s.stage === "drunk") {
     if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🍺 Bump drinks to your pirate with the toenail</span><span>🎚️ Move the toenail with the slider</span><span>🤮 First to puke is the Grand Shipshow Champion!</span>`);
@@ -154,7 +153,7 @@ function waiting(s: PubState) {
   if (s.stage === "canoe") {
     if (s.phase === "hold") {
       const crews = s.canoe!.teams.map((t) => `<div class="boat-card" style="--tc:${t.color}"><b>${esc(t.name)}</b>${t.members.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div>`).join("");
-      return `<p class="pl-next">Round 2</p><h1 class="huge">Toe Boats</h1><div class="boat-cards">${crews}</div>${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}`;
+      return `<p class="pl-next">Round 2</p><h1 class="huge">Toe Boats</h1><div class="boat-how big"><span>🏁 Win the race</span><span>🎚️ Crews steer together with the slider</span><span>₿ Hit bitcoin to speed up</span><span>🚢 Steer around the central bank barges</span></div><div class="boat-cards">${crews}</div>${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}`;
     }
     return `<p class="pl-next">Practice over</p><h1 class="huge">The real race!</h1>
       <div class="plank-warn big"><b>ONLY THE TOP ${FINALISTS} GET THROUGH</b><span>by total points · everyone else goes in the alligator pit</span></div>

@@ -9,7 +9,7 @@ import { autoCanvas, boatNow, drawArena, drawBoat, drawCourse, nameOf, nailLengt
 
 /** The captions after Pirate's Toes, one after the other. */
 const BOATS_CAPTIONS = ["The nails are now your boats! You're in teams of three.", "Get ready for the next round. Only 5 pirates will make it out alive."];
-const BEACH_ALL = "The final 5! Every pirate for themselves…";
+const BEACH_ALL = "Next up: Drunk as Nails. Grab your toenails!";
 const BEACH_ME = "You made the final! Grab your toenail…";
 /** After Toe Boats, the race stays on screen this long, then the beach film starts. */
 export const BEACH_AFTER = 3000;
