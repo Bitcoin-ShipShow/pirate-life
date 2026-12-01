@@ -259,14 +259,11 @@ export class Game {
     this.changed();
   }
 
-  /** Crews of 3, shuffled. (In practice mode, any leftovers squeeze into the first boats.) */
+  /** Crews of 3, shuffled. (In test mode nobody walks the plank, so any 1–2 leftovers get a boat of their own.) */
   private makeCrews(pks: string[]) {
     const shuffled = shuffle(pks, this.random);
     const crews: string[][] = [];
-    for (let i = 0; i + CREW_SIZE <= shuffled.length; i += CREW_SIZE) crews.push(shuffled.slice(i, i + CREW_SIZE));
-    const extra = shuffled.slice(crews.length * CREW_SIZE);
-    if (!crews.length) crews.push(extra.splice(0));
-    extra.forEach((pk, i) => crews[i % crews.length].push(pk));
+    for (let i = 0; i < shuffled.length; i += CREW_SIZE) crews.push(shuffled.slice(i, i + CREW_SIZE));
     return crews;
   }
 

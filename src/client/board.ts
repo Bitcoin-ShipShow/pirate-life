@@ -96,6 +96,7 @@ function render(s: PubState) {
     return panel(waiting(s));
   }
   panel(null);
+  if (s.stage === "toenail" && s.phase === "over") set("#bd-lb", leaderboard(s, "STANDINGS"));
   if (s.stage === "canoe") {
     if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🏁 Win the race</span><span>🎚️ Crews steer together with the slider</span><span>₿ Hit bitcoin to speed up</span><span>🚢 Steer around central bank barges</span>`);
     else if (s.phase === "play" || (s.phase === "over" && serverNow() < s.deadline + BEACH_AFTER)) set("#bd-lb", leaderboard(s, s.phase === "over" ? "FINAL STANDINGS" : "LIVE STANDINGS"));
@@ -135,7 +136,7 @@ function waiting(s: PubState) {
     const teams = s.toe!.teams;
     const n = teams.reduce((a, t) => a + t.members.length, 0);
     return `<p class="pl-next">Round 1</p><h1 class="huge">Grow Ho Ho</h1>
-      <p class="bd-sub">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.<br><small>Rank points 21–100 · winning team +${TOE_BONUS} each</small></p>
+      <p class="bd-sub">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.<br><small>You get points for correct answers, and for being on the winning team. Try to be #1!</small></p>
       ${plankWarning(s, n)}
       <div class="rosters">${teams.map((t) => `<div class="roster" style="--tc:${t.color}"><h2>${esc(t.name)}</h2>${t.members.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div>`).join("")}</div>`;
   }
@@ -158,7 +159,7 @@ function warmBoard(s: PubState) {
   $("#bd-panel").classList.add("see");
   const w = s.warm!;
   banner(null);
-  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up · a question about our guest</p><div class="warm-board-q">${esc(w.question)}</div><p class="bd-sub">Answer on your device when the clock starts. No points, just for fun!</p>`);
+  if (s.phase === "intro") return panel(`<p class="pl-next">Warm-up</p><h1 class="huge">Get ready!</h1><p class="bd-sub">You're going to get a question. Type the answer in the text box that appears on your device.<br><small>No points, just for fun.</small></p>`);
   const n = w.correct.length;
   panel(`<p class="pl-next">Warm-up</p><div class="warm-board-q">${esc(w.question)}</div>
     ${s.phase === "over" ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : ""}

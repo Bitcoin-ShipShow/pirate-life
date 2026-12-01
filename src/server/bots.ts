@@ -20,7 +20,11 @@ export class Bots {
   private timer: NodeJS.Timeout | null = null;
   private river: { seed: number; r: River } | null = null;
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    // bots saved in the show from before a restart keep playing
+    for (const [pk, p] of Object.entries(game.s.players)) if (p.bot) this.bots.push({ pk, nextAt: 0 });
+    if (this.bots.length) this.timer = setInterval(() => this.step(), 150);
+  }
 
   get count() {
     return this.bots.length;
@@ -38,7 +42,7 @@ export class Bots {
   }
 
   clear() {
-    for (const b of this.bots) if (this.game.s.players[b.pk]) this.game.removePlayer(b.pk);
+    for (const [pk, p] of Object.entries(this.game.s.players)) if (p.bot) this.game.removePlayer(pk);
     this.bots = [];
     if (this.timer) clearInterval(this.timer);
     this.timer = null;

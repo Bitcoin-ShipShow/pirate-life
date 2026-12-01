@@ -598,3 +598,18 @@ body[data-stage="lobby"] .bd-panel .wait-sign.big, body[data-stage="lobby"] .bd-
 .pl-drunk { justify-content: flex-start; }
 .pl-drunk .pl-arena { flex: none; width: 100%; aspect-ratio: 124 / 120; min-height: 0; }
 .res > b { font-size: 22px; color: #fff; }
+/* "wait for the host": a notice, not a button (no fill, no raised edge, nothing to press) */
+.wait-sign, .wait-sign.big { background: rgba(0, 0, 0, .35); color: #ffd23f; border: 0; border-top: 2px solid rgba(255, 210, 63, .55); border-bottom: 2px solid rgba(255, 210, 63, .55); box-shadow: none; animation: none; font-family: Arial, sans-serif; font-weight: 900; letter-spacing: .03em; text-shadow: 0 2px 0 #000; }
+.wait-sign::before { content: "⏳"; display: block; font-size: 1.3em; margin-bottom: 4px; animation: hourglass 2.4s ease-in-out infinite; }
+.wait-sign.big::before { display: inline-block; margin: 0 18px 0 0; vertical-align: -4px; }
+@keyframes hourglass { 0%, 40% { transform: rotate(0); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+/* lobby on phones: everyone aboard */
+.pl-aboard-h { margin: 12px 0 6px; font: 900 18px Arial, sans-serif; color: #fff; }
+.pl-aboard { display: flex; flex-wrap: wrap; gap: 6px 12px; font: 700 16px Arial, sans-serif; color: var(--parch); }
+.pl-aboard span { display: inline-flex; align-items: center; gap: 5px; }
+.pl-aboard .face { width: 26px; height: 26px; }
+.pl-aboard span.me { color: #ffd23f; }
+.pl-points { font: 700 19px/1.35 Arial, sans-serif; color: #fff; } .pl-points b { color: #ffd23f; }
+.res-warn { font: 900 20px/1.25 Arial, sans-serif; color: #ff8a7a; }
+/* long captions wrap instead of running off the picture */
+.toe-caption { white-space: normal; width: 90%; max-width: 90%; line-height: 1.15; }

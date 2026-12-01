@@ -186,13 +186,13 @@ function lobbyText(s: PubState) {
     ${waitSign("WAIT FOR THE HOST TO START THE FIRST ROUND")}
     <p class="pl-hint">💡 Hint: you're going to be <b>typing</b> in round 1.</p>
     ${plankWarning(s, n)}
-    <p class="pl-small">${n} pirate${n === 1 ? "" : "s"} aboard</p></div>`;
+    <p class="pl-aboard-h">${n} pirate${n === 1 ? "" : "s"} aboard</p>
+    <div class="pl-aboard">${Object.keys(s.players).map((pk) => `<span${pk === me ? ' class="me"' : ""}>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div></div>`;
 }
 
 function introText(s: PubState) {
   if (s.stage === "warmup") {
-    const q = s.warm ? `<div class="warm-q">${esc(s.warm.question)}</div>` : "";
-    return `<div class="card"><p class="pl-next">Warm-up</p>${q}<p class="pl-howto">A question about tonight's guest. Type your answer: you'll find out right away if you got it. <b>No points, just for fun!</b></p><p class="pl-wait">⏳ Get ready…</p></div>`;
+    return `<div class="card"><p class="pl-next">Warm-up</p><h1>Get ready!</h1><p class="pl-howto">You're going to get a question. <b>Type the answer in the text box that appears.</b></p><p class="pl-small">No points, just for fun.</p></div>`;
   }
   if (s.stage === "toenail") {
     const ti = teamOf(s, me);
@@ -200,7 +200,7 @@ function introText(s: PubState) {
     const n = s.toe!.teams.reduce((a, x) => a + x.members.length, 0);
     return `<div class="card"><p class="pl-next">Round 1</p><h1>Grow Ho Ho</h1>${t ? `<div class="team-big" style="--tc:${t.color}">You're on <b>${esc(t.name)}</b></div>` : ""}
       <p class="pl-howto">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.</p>
-      <p class="pl-small">The more whitepaper points you score, the higher you rank (21–100 points). Everyone on the winning team gets a <b>+${TOE_BONUS} bonus</b>.</p>
+      <p class="pl-points">You get points for correct answers, and for being on the winning team. <b>Try to be #1!</b></p>
       ${plankWarning(s, n)}<p class="pl-wait">⏳ Get ready…</p></div>`;
   }
   if (s.stage === "canoe") {
@@ -242,8 +242,9 @@ function resultText(s: PubState) {
     const won = s.toe!.teams[r.winner!]?.members.includes(me);
     const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
     return `<div class="res"><b>${won ? "🎉 Your team won!" : "😬 Your team lost."}</b>
-      <span>Whitepaper words: ${ord(sc.toeRank ?? 0)} of ${sc.toeOf ?? 0} → <b>+${sc.toe ?? 0}</b>${won ? ` · Team bonus <b>+${TOE_BONUS}</b>` : ""}</span>
-      <span class="res-total">Total: <b>${total}</b>${rank ? ` · you're ${ord(rank)}` : ""}</span></div>`;
+      <span>Correct answers: ${ord(sc.toeRank ?? 0)} of ${sc.toeOf ?? 0} → <b>+${sc.toe ?? 0}</b>${won ? ` · Team bonus <b>+${TOE_BONUS}</b>` : ""}</span>
+      <span class="res-total">Total: <b>${total}</b>${rank ? ` · you're <b>#${rank}</b> of ${alive(s).length}` : ""}</span>
+      <span class="res-warn">Only the top ${FINALISTS} make it out of the next round alive! Get ready!</span></div>`;
   }
   if (r.stage === "canoe") {
     const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;

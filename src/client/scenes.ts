@@ -147,8 +147,9 @@ function boatSpots(n: number) {
     const inRow = Math.min(perRow, n - r * perRow);
     const s = Math.min(1, 2.3 / Math.max(1, perRow)) * (0.75 + 0.25 * (rows === 1 ? 1 : r / (rows - 1)));
     const y = rows === 1 ? 905 : 880 + (r * 430) / Math.max(1, rows - 1);
-    const span = 1150;
-    out.push({ x: 1950 - span / 2 + ((c + 0.5) * span) / inRow, y, s: Math.max(0.42, s) });
+    // (kept left of the board's standings box, which covers the right edge)
+    const span = 1000;
+    out.push({ x: 1800 - span / 2 + ((c + 0.5) * span) / inRow, y, s: Math.max(0.42, s) });
   }
   return out;
 }

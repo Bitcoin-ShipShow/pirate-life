@@ -6,7 +6,7 @@ import { alive } from "../shared/types.ts";
 import { serverNow } from "./net.ts";
 import { autoCanvas, boatNow, drawArena, drawBoat, drawCourse, nameOf, nailLength, raceTime, riverFor, ToeScene, BeachScene, crewHead } from "./ui.ts";
 
-const BOATS_CAPTION = "The toenails are now your boats!";
+const BOATS_CAPTION = "Only the top 5 make it out of the next round alive! Get ready!";
 const BEACH_ALL = "The final 5! Every pirate for themselves…";
 const BEACH_ME = "You made the final! Grab your toenail…";
 /** After Toe Boats, the race stays on screen this long, then the beach film starts. */
