@@ -1,12 +1,13 @@
 // The players' page. Join with a name (or Nostr), then play whichever game is on:
-// type whitepaper words, steer the canoe, stop the drinks wheel. Knocked out? Watch the rest.
+// type whitepaper words, steer your boat, bat drinks to your pirate. Knocked out? Watch the rest.
 
-import { KIND, STAGE_TITLE, teamOf, type PubState, type Stage } from "../shared/types.ts";
-import { DRINK_MS, SLICES, sliceAt, STOP_AFTER_MS } from "../shared/wheel.ts";
+import { alive, FINALISTS, KIND, plankCount, teamOf, TOE_BONUS, type PubState } from "../shared/types.ts";
+import { raceOrder, standings, totalOf } from "../shared/scoring.ts";
+import { nailX } from "../shared/arena.ts";
 import { Conn, loadConfig, plain, SEAT, serverNow } from "./net.ts";
 import { extensionSigner, hasExtension, pendingConnect, restoreSigner, startNostrConnect, withTimeout, type Signer } from "./signer.ts";
-import { $, autoCanvas, boatNow, clockText, countdownLeft, drawRiver, drinkerSvg, drunkLevel, esc, fmt, nameOf, pic, pirateConfetti, riverFor, secondsLeft, toast, ToeScene, wheelNow, wheelSvg, crewHead, championScene } from "./ui.ts";
-import { ShowView } from "./views.ts";
+import { $, autoCanvas, boatNow, clockText, countdownLeft, drawArena, drawBoat, drawCourse, esc, fmt, nameOf, pic, pirateConfetti, raceTime, riverFor, secondsLeft, toast, ToeScene, crewHead, championScene } from "./ui.ts";
+import { COLORS, ShowView } from "./views.ts";
 
 if (new URLSearchParams(location.search).has("reset")) {
   try {
@@ -130,30 +131,31 @@ function render(s: PubState) {
   document.querySelectorAll(".prize-sats").forEach((el) => (el.textContent = fmt(s.settings.prizeSats)));
   const p = s.players[me];
   $("#claim").hidden = !(s.champion === me && (s.stage === "done" || (s.stage === "drunk" && s.phase === "over")));
-  backdrop(p && (!p.out || s.stage === "warmup") && (s.phase === "intro" || s.stage === "warmup") ? s : null);
+  const waiting = s.phase === "hold" || s.phase === "intro" || (s.stage === "warmup" && s.phase === "over");
+  backdrop(p && (!p.out || s.stage === "warmup") && waiting && s.stage !== "lobby" ? s : null);
   document.body.dataset.stage = s.stage; // (the lobby gets the harbour painting behind it)
+  document.body.dataset.phase = s.phase;
   if (!p) return show("join");
   if (s.stage === "lobby") return msg(lobbyText(s));
   if (s.stage === "done") return msg(doneText(s));
   if (p.out && s.stage !== "warmup") return watch(s, outText(s, p.out));
+  if (s.stage === "warmup") return s.phase === "intro" ? msg(introText(s)) : s.phase === "over" ? msg(warmOverText(s)) : warmup(s);
+  if (s.phase === "hold") return msg(holdText(s));
   if (s.phase === "intro") return msg(introText(s));
-  if (s.phase === "over" && s.stage === "warmup") return msg(warmOverText(s));
   if (s.phase === "over") return watch(s, resultText(s));
-  if (s.stage === "warmup") return warmup(s);
   if (s.stage === "toenail") return toenail(s);
   if (s.stage === "canoe") return canoe(s);
   if (s.stage === "drunk") return drunk(s);
 }
 
-// before games 2 and 3: the boats / the beach (zoomed in on your pirate) behind the instructions
+// behind the waiting screens: the pirate / the boats / the start line / the beach, full screen
 let bgView: ShowView | null = null;
 function backdrop(s: PubState | null) {
-  const on = !!s && ((s.phase === "intro" && (s.stage === "warmup" || s.stage === "toenail" || s.stage === "canoe" || s.stage === "drunk")) || (s.stage === "warmup" && s.phase === "over"));
-  $("#msg-bg").hidden = !on;
-  document.body.classList.toggle("has-bg", on);
-  if (!on) return;
+  $("#msg-bg").hidden = !s;
+  document.body.classList.toggle("has-bg", !!s);
+  if (!s) return;
   bgView ??= new ShowView($("#msg-bg"), { me, backdrop: true });
-  bgView.render(s!);
+  bgView.render(s);
 }
 
 function msg(html: string) {
@@ -164,52 +166,111 @@ function msg(html: string) {
   show("msg");
 }
 
-const GAMES = `<ol class="pl-games"><li><b>Pirate's Toes</b></li><li><b>Toe Boats</b></li><li><b>Grog Hut</b></li></ol><p class="pl-small">Lose a game and you're out (you can still watch).</p>`;
-
-function lobbyText(s: PubState) {
-  const n = Object.keys(s.players).length;
-  return `<div class="card"><h1 class="pl-logo">Pirate Life</h1><div class="me-line">${face(s, me)} <b>${esc(nameOf(s, me))}</b>, you're aboard!</div><p>Three games tonight:</p>${GAMES}<p class="pl-wait">⏳ Waiting for the captain to start… <small>${n} pirate${n === 1 ? "" : "s"} aboard</small></p></div>`;
-}
-
 function face(s: PubState, pk: string) {
   return `<img class="face" src="${esc(pic(s, pk))}" alt="" referrerpolicy="no-referrer">`;
 }
+const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+/** The big "wait for the host" sign. */
+const waitSign = (text: string) => `<div class="wait-sign">${text}</div>`;
 
-const HOW: Record<string, string> = {
-  warmup: `A question about tonight's guest. Type your answer: you'll find out right away if you got it. <b>No points, just for fun!</b>`,
-  toenail: `Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.`,
-  canoe: `Steer the boat with your team to pick up prizes on the river.`,
-  drunk: `Stop your wheel to drink what it lands on. You can <b>DOUBLE</b> one drink. <b>First pirate to throw up wins!</b>`,
-};
-
-function introText(s: PubState) {
-  const ti = teamOf(s, me);
-  const teams = s.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
-  const team = ti >= 0 && teams ? `<div class="team-big" style="--tc:${teams[ti].color}">You're on <b>${esc(teams[ti].name)}</b></div>` : "";
-  const q = s.stage === "warmup" && s.warm ? `<div class="warm-q">${esc(s.warm.question)}</div>` : "";
-  return `<div class="card"><p class="pl-next">Next game</p><h1>${esc(STAGE_TITLE[s.stage])}</h1>${q}${team}<p class="pl-howto">${HOW[s.stage] ?? ""}</p><p class="pl-wait">⏳ Get ready…</p></div>`;
+/** How many walk the plank after round 1 (shown before it, big). */
+function plankWarning(s: PubState, n: number) {
+  const k = plankCount(n, s.settings.knockouts);
+  if (!k) return "";
+  return `<div class="plank-warn"><b>⚠ ${k} PIRATE${k === 1 ? "" : "S"} WILL WALK THE PLANK</b><span>after round 1: the ${k === 1 ? "lowest scorer" : `${k} lowest scorers`}. (${n} pirates aboard, and the boats hold 3 each.)</span></div>`;
 }
 
+function lobbyText(s: PubState) {
+  const n = Object.keys(s.players).length;
+  return `<div class="card"><h1 class="pl-logo">Shiver Me Toenails</h1><div class="me-line">${face(s, me)} <b>${esc(nameOf(s, me))}</b>, you're aboard!</div>
+    ${waitSign("WAIT FOR THE HOST TO START THE FIRST ROUND")}
+    <p class="pl-hint">💡 Hint: you're going to be <b>typing</b> in round 1.</p>
+    ${plankWarning(s, n)}
+    <p class="pl-small">${n} pirate${n === 1 ? "" : "s"} aboard</p></div>`;
+}
+
+function introText(s: PubState) {
+  if (s.stage === "warmup") {
+    const q = s.warm ? `<div class="warm-q">${esc(s.warm.question)}</div>` : "";
+    return `<div class="card"><p class="pl-next">Warm-up</p>${q}<p class="pl-howto">A question about tonight's guest. Type your answer: you'll find out right away if you got it. <b>No points, just for fun!</b></p><p class="pl-wait">⏳ Get ready…</p></div>`;
+  }
+  if (s.stage === "toenail") {
+    const ti = teamOf(s, me);
+    const t = s.toe!.teams[ti];
+    const n = s.toe!.teams.reduce((a, x) => a + x.members.length, 0);
+    return `<div class="card"><p class="pl-next">Round 1</p><h1>Grow Ho Ho</h1>${t ? `<div class="team-big" style="--tc:${t.color}">You're on <b>${esc(t.name)}</b></div>` : ""}
+      <p class="pl-howto">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.</p>
+      <p class="pl-small">The more whitepaper points you score, the higher you rank (21–100 points). Everyone on the winning team gets a <b>+${TOE_BONUS} bonus</b>.</p>
+      ${plankWarning(s, n)}<p class="pl-wait">⏳ Get ready…</p></div>`;
+  }
+  if (s.stage === "canoe") {
+    const t = s.canoe!.teams[teamOf(s, me)];
+    return `<div class="card"><p class="pl-next">Practice over</p><h1>The real race!</h1>${t ? crewBox(s, t) : ""}
+      <p class="pl-howto">Win the race: the faster your boat, the more points (50–100).</p>
+      <div class="plank-warn"><b>ONLY THE TOP ${FINALISTS} GET THROUGH</b><span>…by total points. Everyone else goes in the alligator pit.</span></div>
+      ${waitSign("WAIT FOR THE HOST TO START THE RACE")}</div>`;
+  }
+  return `<div class="card center"><p class="pl-next">The final round</p><h1>Drunk as Nails</h1>
+    <div class="every">EVERY PIRATE FOR THEMSELVES</div>
+    <p class="pl-howto">Scores are back to zero. <b>First pirate to puke is the Grand Shipshow Champion!</b></p>
+    ${waitSign("WAIT FOR THE HOST TO START THE FINAL ROUND")}</div>`;
+}
+
+function crewBox(s: PubState, t: { name: string; color: string; members: string[] }) {
+  const mates = t.members.filter((pk) => pk !== me).map((pk) => `${face(s, pk)} ${esc(nameOf(s, pk))}`).join(" &nbsp;");
+  return `<div class="team-big" style="--tc:${t.color}">You're on <b>${esc(t.name)}</b>${mates ? `<small>with ${mates}</small>` : ""}</div>`;
+}
+
+function holdText(s: PubState) {
+  if (s.stage === "canoe") {
+    const t = s.canoe!.teams[teamOf(s, me)];
+    return `<div class="card"><p class="pl-next">Round 2</p><h1>Toe Boats</h1>${t ? crewBox(s, t) : ""}
+      ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND FOR THE NEXT GAME")}</div>`;
+  }
+  return `<div class="card"><p class="pl-next">You made the final ${FINALISTS}!</p><h1>Drunk as Nails</h1>
+    <p class="pl-howto">First, a practice round with just your own pirate.</p>
+    ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND")}</div>`;
+}
+
+/** "+79 for ranking 4th of 12" etc: how this player did in the round just over. */
 function resultText(s: PubState) {
   const r = s.result;
   if (!r) return "";
-  if (r.stage === "drunk") return r.champion === me ? `🤮 <b>You threw up first: YOU'RE THE CHAMPION!</b>` : `🤮 <b>${esc(nameOf(s, r.champion!))}</b> threw up first and is the champion!`;
-  const teams = r.stage === "toenail" ? s.toe?.teams : s.canoe?.teams;
-  const mine = teams?.findIndex((t) => t.members.includes(me)) ?? -1;
-  if (mine >= 0 && mine !== r.winner) return `😬 <b>Your team lost.</b> Practice mode is on, so you stay in.`;
-  return `🎉 <b>Your team won!</b> You're through to the next game.`;
+  const sc = s.scores[me] ?? {};
+  const total = totalOf(sc);
+  if (r.stage === "toenail") {
+    const won = s.toe!.teams[r.winner!]?.members.includes(me);
+    const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
+    return `<div class="res"><b>${won ? "🎉 Your team won!" : "😬 Your team lost."}</b>
+      <span>Whitepaper words: ${ord(sc.toeRank ?? 0)} of ${sc.toeOf ?? 0} → <b>+${sc.toe ?? 0}</b>${won ? ` · Team bonus <b>+${TOE_BONUS}</b>` : ""}</span>
+      <span class="res-total">Total: <b>${total}</b>${rank ? ` · you're ${ord(rank)}` : ""}</span></div>`;
+  }
+  if (r.stage === "canoe") {
+    const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
+    return `<div class="res"><b>🏁 Your boat finished ${ord(sc.boatPlace ?? 0)} of ${sc.boatOf ?? 0}</b>
+      <span>Boat points <b>+${sc.boat ?? 0}</b></span>
+      <span class="res-total">Total: <b>${total}</b>${rank ? ` · ${ord(rank)}` : ""}</span>
+      <span class="res-through">✅ THROUGH TO THE FINAL!</span></div>`;
+  }
+  if (r.stage === "drunk") return r.champion === me ? `🤮 <b>You puked first: YOU'RE THE CHAMPION!</b>` : `🤮 <b>${esc(nameOf(s, r.champion!))}</b> puked first and is the champion!`;
+  return "";
 }
 
-function outText(s: PubState, why: Stage | "late") {
+function outText(s: PubState, why: string) {
   if (why === "late") return s.settings.knockouts === false ? "Practice mode: you'll be in the next game." : "You joined after the show started, so you're watching.";
-  if (why === "drunk") return `<div class="elim"><b>GOOD DRINKING, PIRATE!</b><span>You didn't throw up first. You're in the audience now.</span></div>`;
+  if (why === "plank") return `<div class="elim"><b>YOU WALKED THE PLANK</b><span>Lowest score after round 1, sorry! You're in the audience now.</span></div>`;
+  if (why === "pit") {
+    const sc = s.scores[me];
+    return `<div class="elim"><b>INTO THE ALLIGATOR PIT!</b><span>Your total: ${totalOf(sc)}. Only the top ${FINALISTS} go to the final. You're in the audience now.</span></div>`;
+  }
+  if (why === "drunk") return `<div class="elim"><b>GOOD DRINKING, PIRATE!</b><span>You didn't puke first. You're in the audience now.</span></div>`;
   return `<div class="elim"><b>YOU'RE ELIMINATED</b><span>…but you're in the audience now. Enjoy the show!</span></div>`;
 }
 
 function doneText(s: PubState) {
   const c = s.champion;
-  if (!c) return `<div class="card"><h1>Pirate Life</h1><p>The show is over. Thanks for playing!</p></div>`;
-  return championScene(c, `<div class="card center"><img class="rs-belt" src="/badges/belt.png" alt=""><h1>${c === me ? "YOU ARE THE CHAMPION!" : "Our champion"}</h1><div class="champ-name">${esc(nameOf(s, c))}</div><p class="pl-small">Thanks for playing Pirate Life!</p></div>`);
+  if (!c) return `<div class="card"><h1>Shiver Me Toenails</h1><p>The show is over. Thanks for playing!</p></div>`;
+  return championScene(c, `<div class="card center"><img class="rs-belt" src="/badges/belt.png" alt=""><h1>${c === me ? "YOU ARE THE CHAMPION!" : "Our champion"}</h1><div class="champ-name">${esc(nameOf(s, c))}</div><p class="pl-small">Thanks for playing Shiver Me Toenails!</p></div>`);
 }
 
 // ───── watching (knocked out, or between games) ─────
@@ -217,7 +278,7 @@ function doneText(s: PubState) {
  *  where the captions are, is never cut off. */
 function fitWatch() {
   const box = $("#watch-box");
-  const room = innerHeight - $("#watch-h").offsetHeight - 40;
+  const room = innerHeight - $("#watch-h").offsetHeight - 40 - brandH();
   const w = Math.max(200, Math.min(box.parentElement!.clientWidth - 20, room * 1.6));
   box.style.width = `${Math.floor(w)}px`;
 }
@@ -239,6 +300,7 @@ function watch(s: PubState, head: string) {
     pirateConfetti();
   }
 }
+const brandH = () => $("#brand").offsetHeight || 0;
 
 // ───── Warm-up: the guest question ─────
 let warmRight = "";
@@ -275,7 +337,7 @@ $("#warm-form").addEventListener("submit", async (e) => {
 function warmOverText(s: PubState) {
   const w = s.warm!;
   const got = w.correct.includes(me);
-  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Pirate's Toes</b>!</p></div>`;
+  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Grow Ho Ho</b>!</p></div>`;
 }
 
 // ───── Game 1: words ─────
@@ -287,12 +349,12 @@ function toenail(s: PubState) {
   const ti = teamOf(s, me);
   const t = s.toe!.teams[ti];
   if (!t) return;
-  // both teams' scores, yours marked
   const html = s.toe!.teams.map((tm, i) => `<div class="ts${i === ti ? " mine" : ""}" style="--tc:${tm.color}"><span>${esc(tm.name)}${i === ti ? " (you)" : ""}</span><b>${fmt(tm.score)}</b></div>`).join("");
   if ($("#toe-scores").dataset.html !== html) {
     $("#toe-scores").dataset.html = html;
     $("#toe-scores").innerHTML = html;
   }
+  $("#toe-mine").innerHTML = `Your whitepaper points: <b>${fmt(s.toe!.pts[me] ?? 0)}</b>`;
 }
 const wordInput = $("#word") as HTMLInputElement;
 $("#word-form").addEventListener("submit", async (e) => {
@@ -309,137 +371,156 @@ $("#word-form").addEventListener("submit", async (e) => {
   say.animate([{ transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 250 });
 });
 
-// ───── Game 2: steering ─────
+// ───── the slider (steers your boat in Toe Boats, moves your toenail in the Drunk as Nails) ─────
+function slider(input: HTMLInputElement, onMove?: () => void) {
+  let sent = 0;
+  let timer: number | null = null;
+  const send = () => {
+    timer = null;
+    sent = Date.now();
+    void conn.act(KIND.steer, { v: Number(input.value) / 100 });
+  };
+  const moved = () => {
+    onMove?.();
+    if (timer !== null) return;
+    timer = window.setTimeout(send, Math.max(0, 100 - (Date.now() - sent)));
+  };
+  input.addEventListener("input", moved);
+  input.addEventListener("change", moved);
+}
+
+// ───── Game 2: the boat race ─────
 let lane: ReturnType<typeof autoCanvas> | null = null;
 const steer = $("#steer") as HTMLInputElement;
-let steerSent = 0;
-let steerTimer: number | null = null;
-function sendSteer() {
-  steerTimer = null;
-  steerSent = Date.now();
-  void conn.act(KIND.steer, { v: Number(steer.value) / 100 });
-}
-function steerMoved() {
-  ($("#helm") as HTMLImageElement).style.transform = `rotate(${Number(steer.value) * 1.2}deg)`;
-  if (steerTimer !== null) return;
-  steerTimer = window.setTimeout(sendSteer, Math.max(0, 100 - (Date.now() - steerSent)));
-}
-steer.addEventListener("input", steerMoved);
-steer.addEventListener("change", steerMoved);
+slider(steer, () => (($("#helm") as HTMLImageElement).style.transform = `rotate(${Number(steer.value) * 1.2}deg)`));
+let steerShow = "";
 function canoe(s: PubState) {
   show("canoe");
   const c = s.canoe!;
   const ti = teamOf(s, me);
   const t = c.teams[ti];
   if (!t) return;
+  // a fresh run (practice, then the race): the slider starts in the middle
+  const runKey = `${c.seed}`;
+  if (steerShow !== runKey) {
+    steerShow = runKey;
+    steer.value = "0";
+    ($("#helm") as HTMLImageElement).style.transform = "";
+  }
   $("#canoe-team").textContent = t.name;
   $("#canoe-team").style.setProperty("--tc", t.color);
-  const o = c.teams[1 - ti];
-  $("#canoe-score").innerHTML = `<b>${t.score}</b> vs ${o.score}`;
+  $("#canoe-howto").hidden = !c.practice;
+  document.body.classList.toggle("practice", c.practice);
   if (!lane) {
     lane = autoCanvas($("#canoe-box"));
     const loop = (time: number) => {
       const st = conn.state;
-      if (st?.stage === "canoe" && st.canoe && document.body.dataset.screen === "canoe") {
-        const river = riverFor(st);
-        const tt = st.canoe.teams[teamOf(st, me)];
-        if (river && tt && lane!.size.w) {
-          const running = st.phase === "play" && serverNow() >= st.goAt;
-          drawRiver(lane!.ctx, lane!.size.w, lane!.size.h, river, boatNow(river, tt.boat, st.canoe.simAt, running), new Set(tt.got), { color: tt.color, faces: tt.members.map((pk) => crewHead(pk)), t: time });
-        }
-      }
+      if (st?.stage === "canoe" && st.canoe && document.body.dataset.screen === "canoe" && lane!.size.w) drawMyRace(st, time);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  // where each teammate's slider is (so you can see who's pulling which way)
+  // where each crewmate's slider is (so you can see who's pulling which way)
   $("#steer-mates").innerHTML = t.members
     .filter((pk) => pk !== me && c.sliders[pk] !== undefined)
     .map((pk) => `<img class="mate" style="left:${((c.sliders[pk] + 1) / 2) * 100}%" src="${esc(pic(s, pk))}" title="${esc(nameOf(s, pk))}" alt="">`)
     .join("") + `<i class="team-pull" style="left:${((t.boat.steer + 1) / 2) * 100}%"></i>`;
 }
 
-// ───── Game 3: the drinks wheel ─────
-$("#me-wheel").innerHTML = wheelSvg();
-const disc = $("#me-wheel .wheel-disc") as unknown as SVGGElement;
-let localStop: { spin: number; angle: number } | null = null;
-let meBuilt = "";
+/** My boat on the river, a strip showing how close every boat is to the finish, and my rank. */
+function drawMyRace(s: PubState, time: number) {
+  const c = s.canoe!;
+  const river = riverFor(s);
+  const ti = teamOf(s, me);
+  const tm = c.teams[ti];
+  if (!river || !tm) return;
+  const { ctx, size } = lane!;
+  const { w, h } = size;
+  const running = (s.phase === "play" || s.phase === "practice") && serverNow() >= s.goAt;
+  const rt = running ? raceTime(s) : 0;
+  const b = boatNow(river, tm.boat, c.simAt, running, s.goAt);
+  const scale = w / 34;
+  const cam = { d: b.d, x: river.center(b.d + 12) * 0.6 + b.x * 0.4, y: h * 0.7, scale };
+  drawCourse(ctx, w, h, river, cam, { t: time, raceT: rt, got: new Set(tm.got) });
+  drawBoat(ctx, w / 2 + (b.x - cam.x) * scale, cam.y, b, scale, { color: tm.color, faces: tm.members.map((pk) => crewHead(pk)), raceT: rt, me: true });
+  // the progress strip down the right-hand side: start at the bottom, finish at the top
+  const x = w - 26, y0 = h - 30, y1 = 34;
+  ctx.fillStyle = "rgba(6,23,38,.7)";
+  ctx.fillRect(x - 12, y1 - 22, 24, y0 - y1 + 40);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y0);
+  ctx.lineTo(x, y1);
+  ctx.stroke();
+  ctx.font = "16px serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText("🏁", x, y1 - 2);
+  const order = c.teams.map((_, i) => i).sort((p, q) => (p === ti ? 1 : 0) - (q === ti ? 1 : 0));
+  for (const i of order) {
+    const bb = i === ti ? b : c.teams[i].boat;
+    const y = y0 - (y0 - y1) * Math.min(1, bb.d / c.len);
+    ctx.beginPath();
+    ctx.arc(x, y, i === ti ? 9 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = c.teams[i].color;
+    ctx.fill();
+    ctx.lineWidth = i === ti ? 3 : 1.5;
+    ctx.strokeStyle = i === ti ? "#ffd23f" : "#000";
+    ctx.stroke();
+  }
+  // my rank: overall in the real race (top 5 get through); boat place in practice
+  const chip = $("#canoe-rank");
+  let html: string, good: boolean;
+  if (c.practice) {
+    const place = raceOrder(c.teams).indexOf(ti) + 1;
+    html = `PRACTICE · boat <b>${ord(place)}</b> of ${c.teams.length}`;
+    good = place === 1;
+  } else {
+    const st = standings(s, alive(s));
+    const mine = st.find((x) => x.pk === me);
+    const rank = mine?.rank ?? 0;
+    good = rank > 0 && rank <= FINALISTS;
+    html = `You're <b>${ord(rank)}</b> of ${st.length} · ${good ? "THROUGH ✅" : "OUT ❌"}<small>Only the top ${FINALISTS} get through. Everyone else is eliminated.</small>`;
+  }
+  if (chip.dataset.html !== html) {
+    chip.dataset.html = html;
+    chip.innerHTML = html;
+  }
+  chip.classList.toggle("good", good);
+  chip.classList.toggle("bad", !good && !c.practice);
+}
+
+// ───── Game 3: the Drunk as Nails ─────
+let arenaCan: ReturnType<typeof autoCanvas> | null = null;
+const nailIn = $("#nail") as HTMLInputElement;
+slider(nailIn);
+let nailRun = "";
 function drunk(s: PubState) {
   show("drunk");
-  const d = s.drunk!.drinkers[me];
-  if (!d) return;
-  const key = s.showId;
-  if (meBuilt !== key) {
-    meBuilt = key;
-    $("#me-pirate").innerHTML = drinkerSvg(me);
+  const d = s.drunk!;
+  const run = `${s.showId}:${d.practice}`;
+  if (nailRun !== run) {
+    nailRun = run;
+    nailIn.value = "0";
   }
-  const lvl = drunkLevel(d.total, s.settings.drunkLimit);
-  $("#me-pirate").style.setProperty("--lvl", lvl.toFixed(3));
-  // the drink he's drinking right now, at his mouth
-  if (d.last) {
-    const sl = SLICES[d.last.slice];
-    const drink = $("#me-pirate .drinker-drink");
-    if (drink) drink.textContent = d.last.doubled ? sl.emoji + sl.emoji : sl.emoji;
+  document.body.classList.toggle("practice", d.practice);
+  $("#drunk-howto").hidden = !d.practice;
+  $("#drunk-chip").textContent = d.practice ? "PRACTICE · just your pirate" : "EVERY PIRATE FOR THEMSELVES";
+  if (!arenaCan) {
+    arenaCan = autoCanvas($("#arena-box"));
+    const loop = () => {
+      const st = conn.state;
+      const dd = st?.drunk;
+      if (st && dd && document.body.dataset.screen === "drunk" && arenaCan!.size.w) {
+        const mine = dd.drinkers[me];
+        const a = mine ? dd.arenas[mine.arena] : undefined;
+        if (a) drawArena(arenaCan!.ctx, arenaCan!.size.w, arenaCan!.size.h, { arena: a, drinkers: dd.drinkers, simAt: dd.simAt, limit: st.settings.drunkLimit, practice: dd.practice, sick: dd.sick, me, myNail: nailX(Number(nailIn.value) / 100), names: (pk) => nameOf(st, pk), colors: COLORS });
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
   }
-  $("#me-meter").style.width = `${lvl * 100}%`;
-  $("#me-total").textContent = `${d.total} / ${s.settings.drunkLimit} drinks`;
-  if (localStop && localStop.spin !== d.spin.id - 1 && localStop.spin !== d.spin.id) localStop = null;
-  const all = Object.entries(s.drunk!.drinkers).sort((a, b) => b[1].total - a[1].total);
-  // everyone's drinks, so you can see how close the others are to throwing up
-  $("#drunk-lb").innerHTML = all
-    .map(([pk, k], i) => `<div class="lb-chip${pk === me ? " me" : ""}"><span class="lb-rank">${i + 1}</span><span class="lb-name">${pk === me ? "YOU" : esc(nameOf(s, pk))}</span><b>${k.total}</b><div class="meter sm"><i style="width:${drunkLevel(k.total, s.settings.drunkLimit) * 100}%"></i></div></div>`)
-    .join("");
-}
-function drunkFrame() {
-  const s = conn.state;
-  if (s?.stage === "drunk" && s.phase === "play" && document.body.dataset.screen === "drunk") {
-    const d = s.drunk!.drinkers[me];
-    if (d) {
-      const now = serverNow();
-      const stoppedHere = localStop && localStop.spin === d.spin.id;
-      const angle = stoppedHere ? localStop!.angle : wheelNow(d);
-      disc.style.transform = `rotate(${angle}deg)`;
-      const live = !stoppedHere && now >= Math.max(s.goAt, d.spin.startAt) + STOP_AFTER_MS;
-      ($("#stop") as HTMLButtonElement).disabled = !live;
-      const canDouble = !!d.last && !d.doubleUsed && now < d.last.at + DRINK_MS && !d.last.doubled;
-      $("#dbl").hidden = !canDouble;
-      $("#me-pirate").classList.toggle("drinking", now < d.spin.startAt);
-    }
-  }
-  requestAnimationFrame(drunkFrame);
-}
-requestAnimationFrame(drunkFrame);
-$("#stop").addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  const s = conn.state;
-  const d = s?.drunk?.drinkers[me];
-  if (!s || !d || ($("#stop") as HTMLButtonElement).disabled) return;
-  const t = serverNow();
-  const angle = wheelNow(d);
-  localStop = { spin: d.spin.id, angle };
-  ($("#stop") as HTMLButtonElement).disabled = true;
-  const sl = SLICES[sliceAt(angle)];
-  drinkSay(`${sl.emoji} ${sl.label}! +${sl.drinks}`, sl.drinks >= 5);
-  void conn.act(KIND.stop, { spin: d.spin.id, t }).then((r) => {
-    if (!r.ok) toast(plain(r.message), "error");
-    const m = /^drink: (\d+) (\d+)/.exec(r.message);
-    if (m && Number(m[1]) !== sliceAt(angle)) {
-      const real = SLICES[Number(m[1])];
-      drinkSay(`${real.emoji} ${real.label}! +${real.drinks}`, real.drinks >= 5);
-    }
-  });
-});
-$("#dbl").addEventListener("click", async () => {
-  $("#dbl").hidden = true;
-  const r = await conn.act(KIND.double, {});
-  if (r.ok) drinkSay(`DOUBLED! +${plain(r.message)}`, true);
-  else toast(plain(r.message), "error");
-});
-function drinkSay(text: string, big: boolean) {
-  const el = $("#drink-say");
-  el.textContent = text;
-  el.className = `drink-say on${big ? " big" : ""}`;
-  el.animate([{ transform: "scale(1.4)" }, { transform: "scale(1)" }], { duration: 300 });
 }
 
 // ───── clocks and the 3-2-1 ─────
@@ -447,7 +528,8 @@ setInterval(() => {
   const s = conn.state;
   if (!s) return;
   const sec = clockText(secondsLeft(s));
-  for (const id of ["#warm-clock", "#toe-clock", "#canoe-clock", "#drunk-clock"]) $(id).textContent = s.phase === "play" ? `⏱ ${sec}` : "";
+  const on = s.phase === "play" || s.phase === "practice";
+  for (const id of ["#warm-clock", "#toe-clock", "#canoe-clock", "#drunk-clock"]) $(id).textContent = on ? `⏱ ${sec}` : "";
   const cd = countdownLeft(s);
   const el = $("#countdown");
   const inGame = ["warmup", "toenail", "canoe", "drunk"].includes(document.body.dataset.screen ?? "");

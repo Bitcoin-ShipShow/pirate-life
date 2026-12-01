@@ -9,9 +9,7 @@ export const KIND = {
   join: 25910, // device key: { name, avatar } -> join (or rename)
   link: 25911, // the player's real Nostr key, tag ["p", devicePubkey]: "this device plays as me"
   word: 25912, // device key: { text } -> a whitepaper word (Toenail)
-  steer: 25913, // device key: { v } -> slider position -1..1 (Canoe)
-  stop: 25914, // device key: { spin, t } -> stop my wheel at server time t (Drunk)
-  double: 25915, // device key: { spin } -> double the drink I just landed (Drunk, once per game)
+  steer: 25913, // device key: { v } -> slider position -1..1 (steers your boat / moves your toenail)
   prize: 25916, // device key: { address } | { qr: true } -> the champion claims the prize
   answer: 25917, // device key: { text } -> an answer to the warm-up question
   state: 30911, // show key, d=state: the public game state (the relay keeps the latest)
@@ -19,28 +17,37 @@ export const KIND = {
 
 /** The three games, in show order. */
 export type Stage = "lobby" | "warmup" | "toenail" | "canoe" | "drunk" | "done";
-/** intro: teams shown, waiting for the host. play: the game is on (after a 3-2-1). over: result. */
-export type Phase = "intro" | "play" | "over";
+/**
+ * hold: the holding screen (teams shown), waiting for the host to start the practice.
+ * practice: a short practice run (3-2-1, then the clock). No points.
+ * intro: waiting for the host to start the real round. play: the round is on (after a 3-2-1).
+ * over: the result.
+ * Grow Ho Ho goes intro → play → over; Toe Boats and Drunk as Nails go hold → practice → intro → play → over.
+ */
+export type Phase = "hold" | "practice" | "intro" | "play" | "over";
 
 /** Show order. The warm-up only happens if the host has set a question. */
 export const STAGES: Stage[] = ["warmup", "toenail", "canoe", "drunk"];
 export const STAGE_TITLE: Record<Stage, string> = {
-  lobby: "Pirate Life",
+  lobby: "Shiver Me Toenails",
   warmup: "Warm-up",
-  toenail: "Pirate's Toes",
+  toenail: "Grow Ho Ho",
   canoe: "Toe Boats",
-  drunk: "Grog Hut",
-  done: "Pirate Life",
+  drunk: "Drunk as Nails",
+  done: "Shiver Me Toenails",
 };
 
 export interface Settings {
   title: string;
   toenailSeconds: number;
+  /** Longest the boat race may take (the course is sized so most boats finish before this). */
   canoeSeconds: number;
-  /** Drunk ends when someone reaches this many drinks… */
+  canoePracticeSeconds: number;
+  /** Drunk as Nails ends when someone reaches this many drinks (they throw up)… */
   drunkLimit: number;
   /** …or after this long (most drinks wins). */
   drunkMaxSeconds: number;
+  drunkPracticeSeconds: number;
   /** The 3-2-1 before each game. */
   countdownSeconds: number;
   /** The champion's prize. */
@@ -52,16 +59,25 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  title: "Pirate Life",
+  title: "Shiver Me Toenails",
   toenailSeconds: 45,
   canoeSeconds: 60,
-  drunkLimit: 40,
+  canoePracticeSeconds: 20,
+  drunkLimit: 30,
   drunkMaxSeconds: 120,
+  drunkPracticeSeconds: 30,
   countdownSeconds: 3,
   prizeSats: 5000,
   knockouts: true,
   warmupSeconds: 15,
 };
+
+/** Pirates per toenail boat. */
+export const CREW_SIZE = 3;
+/** How many pirates (by total score) get through to Drunk as Nails. */
+export const FINALISTS = 5;
+/** Grow Ho Ho: everyone on the winning team gets this bonus. */
+export const TOE_BONUS = 42;
 
 export interface PubPlayer {
   name: string;
@@ -69,7 +85,23 @@ export interface PubPlayer {
   npub?: string;
   bot?: boolean;
   /** Knocked out (or joined after the show started): watching from here on. */
-  out?: Stage | "late";
+  out?: Stage | "late" | "plank" | "pit";
+}
+
+/** A player's points so far (Grow Ho Ho + Toe Boats). Drunk as Nails starts everyone from zero. */
+export interface PlayerScore {
+  /** Grow Ho Ho: points for where they ranked among everyone (21–100). */
+  toe?: number;
+  /** …their rank (1 = most whitepaper points), out of toeOf. */
+  toeRank?: number;
+  toeOf?: number;
+  /** Grow Ho Ho: the winning team's bonus. */
+  bonus?: number;
+  /** Toe Boats: points for where their boat finished (50–100). */
+  boat?: number;
+  /** …their boat's place, out of boatOf. */
+  boatPlace?: number;
+  boatOf?: number;
 }
 
 export interface Team {
@@ -112,11 +144,13 @@ export interface ToeState {
   feed: ToeWord[];
   /** Words each player has scored (a player scores each word once). */
   scored: Record<string, string[]>;
+  /** Each player's own whitepaper points (they decide the rank points). */
+  pts: Record<string, number>;
   /** The score where a nail is about two-thirds grown (sets the drawing scale). */
   scale: number;
 }
 
-// ───── Game 2: Toenail Canoes ─────
+// ───── Game 2: Toe Boats (a race, crews of 3) ─────
 export interface Boat {
   /** Distance down the river (m). */
   d: number;
@@ -124,53 +158,66 @@ export interface Boat {
   x: number;
   /** Heading in radians (0 = straight downstream, + = to the right). */
   h: number;
-  /** The team's steering right now (-1..1): the average of the sliders. */
+  /** The crew's steering right now (-1..1): the average of the sliders. */
   steer: number;
-  /** Bumped the bank at (server ms). */
+  /** Speed (m/s): bitcoins speed it up, barges slow it down. */
+  v: number;
+  /** Hit a bank or a barge at (race seconds). */
   bump?: number;
+  /** Grabbed a bitcoin at (race seconds). */
+  boost?: number;
+  /** Crossed the finish line at (race seconds). */
+  fin?: number;
 }
 export interface CanoeTeam extends Team {
   boat: Boat;
-  score: number;
-  /** Coins this team picked up (ids). */
+  /** Bitcoins this boat picked up (ids). Every boat has its own bitcoins. */
   got: number[];
 }
 export interface CanoeState {
   seed: number;
-  teams: [CanoeTeam, CanoeTeam];
-  /** Every player's slider (-1..1), so teammates can see each other's pull. */
+  /** The course length (m). */
+  len: number;
+  /** This is the practice run (no points). */
+  practice: boolean;
+  teams: CanoeTeam[];
+  /** Every player's slider (-1..1), so crewmates can see each other's pull. */
   sliders: Record<string, number>;
   /** Server time of this snapshot's physics, so pages can smooth between snapshots. */
   simAt: number;
 }
 
-// ───── Game 3: Get the Pirate Drunk ─────
-export interface Spin {
+// ───── Game 3: Drunk as Nails (drinks fall, toenails bat them to your pirate) ─────
+export interface Drink {
   id: number;
-  /** The wheel starts turning (server ms). Before this the pirate is drinking. */
-  startAt: number;
-  /** Wheel motion (see shared/wheel.ts). */
-  a0: number;
-  w0: number;
-  ph: number;
-  /** Set once stopped. */
-  stopAt?: number;
-  slice?: number;
-  /** Drinks this spin was worth (doubled if they used their double on it). */
-  got?: number;
-  doubled?: boolean;
+  /** Which drink (see shared/arena.ts DRINKS). */
+  k: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+export interface Arena {
+  /** The pirates, left to right. */
+  pirates: string[];
+  /** Each pirate's toenail (its middle, across the arena). */
+  nails: number[];
+  drinks: Drink[];
 }
 export interface Drinker {
   total: number;
-  spin: Spin;
-  /** Their one double is used up. */
-  doubleUsed: boolean;
-  /** The last stop: which slice, drinks got, and where the wheel rests (degrees). */
-  last?: { slice: number; got: number; doubled: boolean; at: number; angle: number };
-  spins: number;
+  /** Which arena they're in (practice: everyone has their own). */
+  arena: number;
+  /** The last drink they caught (their mouth opens). */
+  last?: { at: number; k: number };
+  /** Practice only: threw up at (then starts again from zero). */
+  puked?: number;
 }
 export interface DrunkState {
+  practice: boolean;
+  arenas: Arena[];
   drinkers: Record<string, Drinker>;
+  simAt: number;
   /** Who threw up first (the champion). */
   sick?: string;
 }
@@ -182,6 +229,14 @@ export interface StageResult {
   scores?: number[];
   /** Knocked out by this game. */
   out: string[];
+  /** Grow Ho Ho: walked the plank (lowest scorers, so the boats fill up evenly). */
+  plank?: string[];
+  /** Grow Ho Ho: the crews for Toe Boats (drawn now, so the film shows the right pirates in each boat). */
+  crews?: string[][];
+  /** Toe Boats: the boats (team indexes) in the order they finished. */
+  order?: number[];
+  /** Toe Boats: thrown in the alligator pit (not in the top 5). */
+  pit?: string[];
   /** The last game: the champion. */
   champion?: string;
   reason?: "time" | "host" | "sick";
@@ -198,6 +253,8 @@ export interface PubState {
   goAt: number;
   deadline: number;
   players: Record<string, PubPlayer>;
+  /** Points so far (Grow Ho Ho + Toe Boats). */
+  scores: Record<string, PlayerScore>;
   warm?: WarmState;
   toe?: ToeState;
   canoe?: CanoeState;
@@ -214,8 +271,28 @@ export interface PubState {
 }
 
 export const TEAM_LOOKS = [
-  { color: "#e8574a", toe: "Team Left Toe", boat: "The Left Nail" },
-  { color: "#3aa0e8", toe: "Team Right Toe", boat: "The Right Nail" },
+  { color: "#e8574a", toe: "Team Left Toe" },
+  { color: "#3aa0e8", toe: "Team Right Toe" },
+] as const;
+
+/** The toenail boats: a name and a colour each. */
+export const BOAT_LOOKS = [
+  { name: "The Hangnail", color: "#e8574a" },
+  { name: "The Bunion", color: "#3aa0e8" },
+  { name: "The Toe Jam", color: "#f2c230" },
+  { name: "The Cuticle", color: "#4fd17a" },
+  { name: "The Callus", color: "#b06ae8" },
+  { name: "The Ingrown", color: "#f28a30" },
+  { name: "Big Toe Betty", color: "#e85aa8" },
+  { name: "The Pinky Toe", color: "#3ad1d1" },
+  { name: "The Clipping", color: "#a8d13a" },
+  { name: "The Fungus", color: "#8a6ae8" },
+  { name: "The Stinky Sock", color: "#d1a03a" },
+  { name: "The Corn", color: "#ff7070" },
+  { name: "The Heel", color: "#6ab0ff" },
+  { name: "The Athlete's Foot", color: "#c8e85a" },
+  { name: "The Nail File", color: "#ff9ad0" },
+  { name: "The Toe Ring", color: "#5ae8b0" },
 ] as const;
 
 /** Players still in the show. */
@@ -223,9 +300,14 @@ export function alive(s: Pick<PubState, "players">) {
   return Object.keys(s.players).filter((pk) => !s.players[pk].out);
 }
 
-/** Which team (0/1) a player is on in the current team game, or -1. */
+/** Which team a player is on in the current team game, or -1. */
 export function teamOf(s: PubState, pk: string): number {
   const t = s.stage === "toenail" ? s.toe?.teams : s.stage === "canoe" ? s.canoe?.teams : undefined;
   if (!t) return -1;
-  return t[0].members.includes(pk) ? 0 : t[1].members.includes(pk) ? 1 : -1;
+  return t.findIndex((x) => x.members.includes(pk));
+}
+
+/** How many pirates walk the plank after Grow Ho Ho, so the boats fill up with exactly 3 each. */
+export function plankCount(players: number, knockouts: boolean) {
+  return knockouts && players >= CREW_SIZE ? players % CREW_SIZE : 0;
 }

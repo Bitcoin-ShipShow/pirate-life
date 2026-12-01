@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { Game } from "./game.ts";
 import { ALL_WORDS } from "./words.ts";
 import { River } from "../shared/river.ts";
-import { STOP_AFTER_MS } from "../shared/wheel.ts";
+import { mouthOf, NAIL_Y, W } from "../shared/arena.ts";
 
 const NAMES = ["Barnacle Bev", "Salty Sats", "Peg-Leg Pete", "Hodl Hank", "One-Eyed Nonce", "Captain Mempool", "Scurvy Satoshi", "Rum Runner Rita", "Mad Merkle", "Lady Ledger", "Cap'n Coldstorage", "Bilge Rat Bob", "Stormy Schnorr", "Dread Pirate Difficulty", "Anchor Annie", "Gunpowder Gus"];
 const JUNK = ["pizza", "moon", "lambo", "the", "of", "wagmi", "laser", "and", "hodl", "ethereum"];
@@ -48,7 +48,7 @@ export class Bots {
   private step() {
     const s = this.game.s;
     const now = Date.now();
-    if (s.phase !== "play") return;
+    if (s.phase !== "play" && s.phase !== "practice") return;
     for (const b of this.bots) {
       const p = s.players[b.pk];
       if (!p || p.out || now < b.nextAt) continue;
@@ -78,31 +78,39 @@ export class Bots {
 
   private steer(b: Bot, now: number) {
     b.nextAt = now + 250 + Math.random() * 200;
-    const c = this.game.s.canoe!;
-    if (this.river?.seed !== c.seed) this.river = { seed: c.seed, r: new River(c.seed, this.game.s.settings.canoeSeconds) };
-    const ti = c.teams.findIndex((t) => t.members.includes(b.pk));
-    if (ti < 0) return;
-    const t = c.teams[ti];
+    const g = this.game.s;
+    const c = g.canoe!;
+    if (this.river?.seed !== c.seed) this.river = { seed: c.seed, r: new River(c.seed, c.len) };
+    const t = c.teams.find((t) => t.members.includes(b.pk));
+    if (!t) return;
+    const r = this.river.r;
     const got = new Set(t.got);
-    const next = this.river.r.coins.find((k) => k.d > t.boat.d + 4 && !got.has(k.id));
-    const aim = next ? next.x : this.river.r.center(t.boat.d + 20);
+    const raceT = Math.max(0, (now - g.goAt) / 1000);
+    const next = r.coins.find((k) => k.d > t.boat.d + 4 && !got.has(k.id));
+    let aim = next && next.d < t.boat.d + 30 ? next.x : r.center(t.boat.d + 20);
+    // dodge a barge just ahead (most of the time)
+    const barge = r.barges.find((x) => x.d > t.boat.d && x.d < t.boat.d + 22);
+    if (barge && Math.random() < 0.8) {
+      const bx = r.bargeX(barge, raceT + (barge.d - t.boat.d) / 11);
+      if (Math.abs(aim - bx) < 5) aim = bx + (t.boat.x < bx ? -6 : 6);
+    }
     // a sloppy helmsman: right idea, wobbly hands
     const v = Math.max(-1, Math.min(1, (aim - t.boat.x) / 6 - t.boat.h * 0.8 + (Math.random() - 0.5) * 0.6));
     this.game.steer(b.pk, v);
   }
 
+  /** Put the toenail under the drink that will land nearest, a little on the far side of it. */
   private drink(b: Bot, now: number) {
-    const d = this.game.s.drunk!.drinkers[b.pk];
-    if (!d) return;
-    if (d.last && !d.doubleUsed && d.last.got >= 5 && now < d.last.at + 1200 && Math.random() < 0.5) {
-      this.game.double(b.pk);
-      return;
-    }
-    if (now < d.spin.startAt + STOP_AFTER_MS) {
-      b.nextAt = d.spin.startAt + STOP_AFTER_MS + 200 + Math.random() * 1400;
-      return;
-    }
-    this.game.stop(b.pk, d.spin.id, now);
-    b.nextAt = now + 300;
+    b.nextAt = now + 120 + Math.random() * 150;
+    const d = this.game.s.drunk!;
+    const me = d.drinkers[b.pk];
+    if (!me) return;
+    const a = d.arenas[me.arena];
+    const i = a.pirates.indexOf(b.pk);
+    if (i < 0) return;
+    const mouth = mouthOf(b.pk, i, a.pirates.length);
+    const falling = a.drinks.filter((x) => x.y < NAIL_Y - 4).sort((p, q) => q.y - p.y)[0];
+    const target = falling ? falling.x + (falling.x < mouth.x ? -3 : 3) * (0.5 + Math.random()) : mouth.x + (Math.random() - 0.5) * 30;
+    this.game.steer(b.pk, Math.max(-1, Math.min(1, (target - W / 2) / (W / 2 - 7))));
   }
 }

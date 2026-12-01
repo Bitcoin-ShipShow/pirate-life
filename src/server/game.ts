@@ -1,17 +1,21 @@
 // The referee. Holds the show (players, which game is on, scores), applies player actions,
 // and runs the clock. Everything players can see comes out of publicState().
 //
-// The show: lobby → Grow the Pirate's Toenail (2 teams, losers out) → Toenail Canoes (survivors in
-// 2 new teams, losers out) → Get the Pirate Drunk (everyone left for themselves; first to throw up
-// is the champion). Each game goes intro (teams shown) → play (3-2-1, then the clock) → over.
+// The show: lobby → (warm-up question) → Grow Ho Ho (2 teams; points for your rank + a bonus
+// for the winning team; the 1–2 lowest scorers walk the plank so the boats fill evenly) →
+// Toe Boats (crews of 3 race; points for where your boat finishes; only the top 5 totals go on,
+// the rest go in the alligator pit) → Drunk as Nails (scores reset; every pirate for themselves; first
+// to throw up is the champion). Toe Boats and Drunk as Nails each start with a holding screen and a
+// practice run.
 
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { checkWord } from "./words.ts";
-import { River, COIN_POINTS, rng } from "../shared/river.ts";
-import { DRINK_MS, MAX_LAG_MS, newMotion, SLICES, sliceAt, STOP_AFTER_MS, wheelAngle } from "../shared/wheel.ts";
-import { DEFAULT_SETTINGS, STAGES, STAGE_TITLE, TEAM_LOOKS, type CanoeState, type DrunkState, type Phase, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState, type WarmState } from "../shared/types.ts";
+import { River, courseLength, rng, SPEED } from "../shared/river.ts";
+import { feel, nailX, stepArena } from "../shared/arena.ts";
+import { boatPoints, rankPoints, raceOrder, standings } from "../shared/scoring.ts";
+import { BOAT_LOOKS, CREW_SIZE, DEFAULT_SETTINGS, FINALISTS, STAGES, STAGE_TITLE, TEAM_LOOKS, TOE_BONUS, plankCount, type CanoeState, type DrunkState, type Phase, type PlayerScore, type PubPlayer, type PubState, type Settings, type Stage, type StageResult, type ToeState, type WarmState } from "../shared/types.ts";
 
 export class GameError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -45,6 +49,7 @@ interface Saved {
   deadline: number;
   settings: Settings;
   players: Record<string, Player>;
+  scores: Record<string, PlayerScore>;
   /** The warm-up question and its answer(s), set by the host. The answer stays here (private). */
   quiz?: { question: string; answer: string };
   warm?: WarmState & { tried: string[] };
@@ -68,6 +73,7 @@ const MAX_TOE_FEED = 40;
 /** A player may score a word at most this often (ms): stops scripts and paste-floods. */
 const WORD_GAP_MS = 250;
 const SIM_STEP_MS = 50;
+const ARENA_STEP_MS = 20;
 
 export class Game {
   s: Saved;
@@ -79,7 +85,9 @@ export class Game {
   private lastWord = new Map<string, number>();
   private steered = new Set<string>();
   private river: River | null = null;
-  private gotSets: [Set<number>, Set<number>] = [new Set(), new Set()];
+  private gotSets: Set<number>[] = [];
+  /** Where drinks fall from (its own random stream, so tests with a fixed random still get drinks). */
+  private arenaR: () => number = rng(1);
   autoPay = false;
   onFinish?: (r: StageResult) => void;
   onClaim?: (pk: string) => void;
@@ -93,8 +101,9 @@ export class Game {
       try {
         const saved = JSON.parse(readFileSync(this.file, "utf8")) as Saved;
         this.s = { ...this.fresh(saved.players ?? {}), ...saved, settings: { ...DEFAULT_SETTINGS, ...saved.settings } };
-        // a game that was running when the server stopped starts again from its intro
-        if (this.s.phase === "play") this.restartStage();
+        this.s.scores ??= {};
+        // a game that was running when the server stopped starts again from its first screen
+        if (this.s.phase === "play" || this.s.phase === "practice") this.restartStage();
       } catch (e) {
         console.warn("[game] couldn't read the saved show, starting fresh:", (e as Error).message);
       }
@@ -102,7 +111,7 @@ export class Game {
   }
 
   private fresh(players: Record<string, Player>): Saved {
-    return { v: 1, showId: randomBytes(4).toString("hex"), stage: "lobby", phase: "intro", goAt: 0, deadline: 0, settings: { ...DEFAULT_SETTINGS, ...(this.s?.settings ?? {}) }, players, results: [], payouts: {}, badges: {} };
+    return { v: 1, showId: randomBytes(4).toString("hex"), stage: "lobby", phase: "intro", goAt: 0, deadline: 0, settings: { ...DEFAULT_SETTINGS, ...(this.s?.settings ?? {}) }, players, scores: {}, results: [], payouts: {}, badges: {} };
   }
 
   onChange(cb: () => void) {
@@ -163,14 +172,24 @@ export class Game {
 
   removePlayer(pk: string) {
     delete this.s.players[pk];
+    delete this.s.scores[pk];
     for (const t of [...(this.s.toe?.teams ?? []), ...(this.s.canoe?.teams ?? [])]) t.members = t.members.filter((m) => m !== pk);
-    if (this.s.drunk) delete this.s.drunk.drinkers[pk];
+    if (this.s.drunk) {
+      const d = this.s.drunk.drinkers[pk];
+      delete this.s.drunk.drinkers[pk];
+      if (d) {
+        const a = this.s.drunk.arenas[d.arena];
+        const i = a?.pirates.indexOf(pk) ?? -1;
+        if (i >= 0) (a.pirates.splice(i, 1), a.nails.splice(i, 1));
+      }
+    }
     this.changed();
   }
 
   clearPlayers() {
     if (this.s.stage !== "lobby") throw new GameError("Reset the show first");
     this.s.players = {};
+    this.s.scores = {};
     this.changed();
   }
 
@@ -187,26 +206,26 @@ export class Game {
     const { stage, phase } = this.s;
     if (stage === "done") throw new GameError("The show is over. Reset it to play again.");
     if (stage === "lobby") return this.openStage(this.s.quiz?.question ? "warmup" : "toenail");
+    if (phase === "hold") return this.startPractice();
+    if (phase === "practice") return this.endPractice();
     if (phase === "intro") return this.go();
     if (phase === "play") return this.endNow();
     // over: on to the next game (or straight to the end if only one pirate is left)
     const left = this.alive();
-    const i = STAGES.indexOf(stage);
     if (stage === "warmup") return this.openStage("toenail");
     if (stage === "drunk" || left.length < 2) return this.crown(left.length === 1 ? left[0] : this.s.champion);
-    return this.openStage(STAGES[i + 1]);
+    return this.openStage(STAGES[STAGES.indexOf(stage) + 1]);
   }
 
-  /** Set up a game: teams are drawn from the pirates still in. (The host can also jump to any game.) */
+  /** Set up a game from the pirates still in. (The host can also jump to any game.) */
   openStage(stage: Stage) {
     if (!STAGES.includes(stage)) throw new GameError("No such game");
     // practice mode: everyone plays every game (latecomers and earlier losers too)
     if (!this.s.settings.knockouts) for (const p of Object.values(this.s.players)) delete p.out;
     const left = this.alive();
-    // the warm-up has no teams; every other game needs two sides (or two drinkers)
     if (stage === "warmup" ? left.length < 1 : left.length < 2) throw new GameError(left.length ? `Only ${left.length} pirate has joined. ${STAGE_TITLE[stage]} needs at least 2.` : "No pirates have joined yet");
     this.s.stage = stage;
-    this.s.phase = "intro";
+    this.s.phase = stage === "canoe" || stage === "drunk" ? "hold" : "intro";
     this.s.goAt = 0;
     this.s.deadline = 0;
     this.s.result = undefined;
@@ -217,27 +236,70 @@ export class Game {
     this.steered.clear();
     this.lastWord.clear();
     const shuffled = shuffle(left, this.random);
-    const split = (): [string[], string[]] => [shuffled.filter((_, i) => i % 2 === 0), shuffled.filter((_, i) => i % 2 === 1)];
     if (stage === "warmup") {
       if (!this.s.quiz?.question) throw new GameError("Set a warm-up question on the host page first");
       this.s.warm = { question: this.s.quiz.question, correct: [], answered: 0, tried: [] };
     } else if (stage === "toenail") {
-      const [a, b] = split();
+      // a fresh show: everyone's points start again
+      this.s.scores = {};
+      const a = shuffled.filter((_, i) => i % 2 === 0), b = shuffled.filter((_, i) => i % 2 === 1);
       const team = (i: 0 | 1, members: string[]) => ({ name: TEAM_LOOKS[i].toe, color: TEAM_LOOKS[i].color, members, raw: 0, score: 0, words: [] });
-      this.s.toe = { teams: [team(0, a), team(1, b)], feed: [], scored: {}, scale: 90 * Math.max(a.length, b.length) };
+      this.s.toe = { teams: [team(0, a), team(1, b)], feed: [], scored: {}, pts: Object.fromEntries(left.map((pk) => [pk, 0])), scale: 90 * Math.max(a.length, b.length) };
     } else if (stage === "canoe") {
-      const [a, b] = split();
-      const seed = Math.floor(this.random() * 2 ** 31);
-      this.river = new River(seed, this.s.settings.canoeSeconds);
-      this.gotSets = [new Set(), new Set()];
-      const team = (i: 0 | 1, members: string[]) => ({ name: TEAM_LOOKS[i].boat, color: TEAM_LOOKS[i].color, members, boat: this.river!.start(), score: 0, got: [] });
-      this.s.canoe = { seed, teams: [team(0, a), team(1, b)], sliders: {}, simAt: 0 };
+      // the crews drawn when Grow Ho Ho ended (the film showed them hopping in), if they still fit
+      const drawn = this.s.results.find((x) => x.stage === "toenail")?.crews;
+      const same = drawn && drawn.flat().length === left.length && drawn.flat().every((pk) => left.includes(pk));
+      const crews = same ? drawn.map((c) => [...c]) : this.makeCrews(left);
+      this.s.canoe = { seed: 0, len: 0, practice: true, teams: crews.map((members, i) => ({ name: BOAT_LOOKS[i % BOAT_LOOKS.length].name, color: BOAT_LOOKS[i % BOAT_LOOKS.length].color, members, boat: { d: 0, x: 0, h: 0, steer: 0, v: 0 }, got: [] })), sliders: {}, simAt: 0 };
+      this.newCourse(true);
     } else {
-      const drinkers: DrunkState["drinkers"] = {};
-      for (const pk of left) drinkers[pk] = { total: 0, doubleUsed: false, spins: 0, spin: { id: 1, startAt: 0, ...newMotion(this.random) } };
-      this.s.drunk = { drinkers };
+      this.s.drunk = { practice: true, arenas: [], drinkers: {}, simAt: 0 };
+      this.newArenas(true);
     }
     this.changed();
+  }
+
+  /** Crews of 3, shuffled. (In practice mode, any leftovers squeeze into the first boats.) */
+  private makeCrews(pks: string[]) {
+    const shuffled = shuffle(pks, this.random);
+    const crews: string[][] = [];
+    for (let i = 0; i + CREW_SIZE <= shuffled.length; i += CREW_SIZE) crews.push(shuffled.slice(i, i + CREW_SIZE));
+    const extra = shuffled.slice(crews.length * CREW_SIZE);
+    if (!crews.length) crews.push(extra.splice(0));
+    extra.forEach((pk, i) => crews[i % crews.length].push(pk));
+    return crews;
+  }
+
+  /** A fresh course for the practice run or the real race: boats back on the start line. */
+  private newCourse(practice: boolean) {
+    const c = this.s.canoe!;
+    c.practice = practice;
+    c.seed = Math.floor(this.random() * 2 ** 31);
+    // the practice course takes about three-quarters of the practice time at cruising speed
+    c.len = Math.round(practice ? Math.max(60, SPEED * this.s.settings.canoePracticeSeconds * 0.75) : courseLength(this.s.settings.canoeSeconds));
+    this.river = new River(c.seed, c.len);
+    this.gotSets = c.teams.map(() => new Set());
+    c.teams.forEach((t, i) => {
+      t.boat = this.river!.start(i, c.teams.length);
+      t.got = [];
+    });
+    c.sliders = {};
+    c.simAt = 0;
+    this.steered.clear();
+  }
+
+  /** Practice: everyone gets their own arena with just their pirate. The final: one arena, everyone in it. */
+  private newArenas(practice: boolean) {
+    const d = this.s.drunk!;
+    const pks = shuffle(Object.keys(d.drinkers).length ? Object.keys(d.drinkers) : this.alive(), this.random);
+    const mid = nailX(0);
+    d.practice = practice;
+    d.arenas = practice ? pks.map((pk) => ({ pirates: [pk], nails: [mid], drinks: [] })) : [{ pirates: pks, nails: pks.map(() => mid), drinks: [] }];
+    d.drinkers = Object.fromEntries(pks.map((pk) => [pk, { total: 0, arena: practice ? d.arenas.findIndex((a) => a.pirates[0] === pk) : 0 }]));
+    d.simAt = 0;
+    d.sick = undefined;
+    this.arenaR = rng(Math.floor(this.random() * 2 ** 31) + 1);
+    this.steered.clear();
   }
 
   private restartStage() {
@@ -250,30 +312,55 @@ export class Game {
     }
   }
 
-  /** 3-2-1, then the game is on. */
-  go() {
-    if (this.s.phase !== "intro" || !STAGES.includes(this.s.stage)) throw new GameError("Nothing to start");
+  private secondsFor(stage: Stage, practice: boolean) {
     const st = this.s.settings;
+    if (stage === "warmup") return st.warmupSeconds;
+    if (stage === "toenail") return st.toenailSeconds;
+    if (stage === "canoe") return practice ? st.canoePracticeSeconds + 10 : st.canoeSeconds;
+    return practice ? st.drunkPracticeSeconds : st.drunkMaxSeconds;
+  }
+
+  /** 3-2-1, then the clock runs (the practice run, or the real thing). */
+  private start(practice: boolean) {
     const now = this.now();
-    this.s.phase = "play";
-    this.s.goAt = now + st.countdownSeconds * 1000;
-    const secs = this.s.stage === "warmup" ? st.warmupSeconds : this.s.stage === "toenail" ? st.toenailSeconds : this.s.stage === "canoe" ? st.canoeSeconds : st.drunkMaxSeconds;
-    this.s.deadline = this.s.goAt + secs * 1000;
-    if (this.s.canoe) {
-      this.s.canoe.simAt = this.s.goAt;
-      this.river = new River(this.s.canoe.seed, st.canoeSeconds); // (pages build the same river from the seed)
-    }
-    if (this.s.drunk) for (const d of Object.values(this.s.drunk.drinkers)) d.spin.startAt = this.s.goAt;
+    this.s.phase = practice ? "practice" : "play";
+    this.s.goAt = now + this.s.settings.countdownSeconds * 1000;
+    this.s.deadline = this.s.goAt + this.secondsFor(this.s.stage, practice) * 1000;
+    if (this.s.canoe) this.s.canoe.simAt = this.s.goAt;
+    if (this.s.drunk) this.s.drunk.simAt = this.s.goAt;
     this.changed();
   }
 
+  startPractice() {
+    if (this.s.phase !== "hold") throw new GameError("No practice to start");
+    this.start(true);
+  }
+
+  /** The practice is over: set up the real round, and wait for the host. */
+  endPractice() {
+    if (this.s.phase !== "practice") throw new GameError("No practice is running");
+    this.s.phase = "intro";
+    this.s.goAt = 0;
+    this.s.deadline = 0;
+    if (this.s.canoe) this.newCourse(false);
+    if (this.s.drunk) this.newArenas(false);
+    this.changed();
+  }
+
+  /** 3-2-1, then the game is on. */
+  go() {
+    if (this.s.phase !== "intro" || !STAGES.includes(this.s.stage)) throw new GameError("Nothing to start");
+    this.start(false);
+  }
+
   endNow() {
+    if (this.s.phase === "practice") return this.endPractice();
     if (this.s.phase !== "play") throw new GameError("No game is running");
     this.finish("host");
   }
 
   addTime(seconds: number) {
-    if (this.s.phase !== "play") throw new GameError("No game is running");
+    if (this.s.phase !== "play" && this.s.phase !== "practice") throw new GameError("No game is running");
     this.s.deadline += Math.max(-60, Math.min(120, seconds)) * 1000;
     this.changed();
   }
@@ -295,9 +382,11 @@ export class Game {
       if (patch[k] !== undefined && Number.isFinite(v)) (st as unknown as Record<string, number>)[k] = Math.round(Math.max(lo, Math.min(hi, v)));
     };
     num("toenailSeconds", 10, 300);
-    num("canoeSeconds", 15, 300);
+    num("canoeSeconds", 25, 300);
+    num("canoePracticeSeconds", 15, 120);
     num("drunkLimit", 5, 500);
     num("drunkMaxSeconds", 15, 600);
+    num("drunkPracticeSeconds", 10, 300);
     num("countdownSeconds", 0, 10);
     num("prizeSats", 0, 10_000_000);
     num("warmupSeconds", 5, 120);
@@ -309,62 +398,126 @@ export class Game {
   // ───── the clock ─────
 
   tick() {
-    if (this.s.phase !== "play") return;
+    const ph = this.s.phase;
+    if (ph !== "play" && ph !== "practice") return;
     const now = this.now();
     if (now < this.s.goAt) return;
-    if (this.s.canoe && this.river) this.simulate(Math.min(now, this.s.deadline));
-    if (now >= this.s.deadline) this.finish("time");
+    const until = Math.min(now, this.s.deadline);
+    if (this.s.canoe && this.river) this.simulateRace(until);
+    if (this.s.drunk) this.simulateDrinks(until);
+    if (this.s.phase !== ph) return; // (someone threw up / everyone finished)
+    if (now >= this.s.deadline) ph === "practice" ? this.endPractice() : this.finish("time");
   }
 
-  private simulate(until: number) {
+  private simulateRace(until: number) {
     const c = this.s.canoe!;
     let moved = false;
     while (c.simAt + SIM_STEP_MS <= until) {
       c.simAt += SIM_STEP_MS;
-      c.teams.forEach((t, i) => {
-        const pulls = t.members.filter((pk) => this.steered.has(pk)).map((pk) => c.sliders[pk] ?? 0);
+      const t = (c.simAt - this.s.goAt) / 1000;
+      c.teams.forEach((tm, i) => {
+        const pulls = tm.members.filter((pk) => this.steered.has(pk)).map((pk) => c.sliders[pk] ?? 0);
         const steer = pulls.length ? pulls.reduce((a, b) => a + b, 0) / pulls.length : 0;
-        const r = this.river!.step(t.boat, steer, SIM_STEP_MS / 1000, this.gotSets[i]);
-        if (r.bumped) t.boat.bump = c.simAt;
-        for (const k of r.coins) {
-          t.score += COIN_POINTS[k.kind];
-          t.got.push(k.id);
-        }
+        const r = this.river!.step(tm.boat, steer, SIM_STEP_MS / 1000, this.gotSets[i], t);
+        for (const k of r.coins) tm.got.push(k.id);
       });
+      moved = true;
+      if (c.teams.every((tm) => tm.boat.fin !== undefined)) {
+        this.changed();
+        return c.practice ? this.endPractice() : this.finish("done");
+      }
+    }
+    if (moved) this.changed();
+  }
+
+  private simulateDrinks(until: number) {
+    const d = this.s.drunk!;
+    let moved = false;
+    const limit = this.s.settings.drunkLimit;
+    while (d.simAt + ARENA_STEP_MS <= until) {
+      d.simAt += ARENA_STEP_MS;
+      for (const a of d.arenas) {
+        const caught = stepArena(a, ARENA_STEP_MS / 1000, feel(d.practice, a.pirates.length), this.arenaR);
+        for (const c of caught) {
+          const pk = a.pirates[c.who];
+          const dr = d.drinkers[pk];
+          if (!dr) continue;
+          dr.total += [1, 2, 3, 5][c.k] ?? 1;
+          dr.last = { at: d.simAt, k: c.k };
+          if (dr.total >= limit) {
+            if (d.practice) {
+              // practice: they throw up, then start again
+              dr.puked = d.simAt;
+              dr.total = 0;
+            } else {
+              this.changed();
+              return this.finish("sick", pk);
+            }
+          }
+        }
+      }
       moved = true;
     }
     if (moved) this.changed();
   }
 
-  private finish(reason: StageResult["reason"], sick?: string) {
+  private finish(reason: StageResult["reason"] | "done", sick?: string) {
     const stage = this.s.stage;
     const now = this.now();
     this.s.phase = "over";
     this.s.deadline = Math.min(this.s.deadline, now);
+    const ko = this.s.settings.knockouts;
     let result: StageResult;
+    const r = reason === "done" ? "time" : reason;
     if (stage === "warmup") {
       // no points, nobody out: just show the answer
       if (this.s.warm) this.s.warm.answer = this.s.quiz?.answer.split("/")[0].trim();
-      result = { stage, out: [], reason };
-    } else if (stage === "toenail" || stage === "canoe") {
-      const teams = stage === "toenail" ? this.s.toe!.teams : this.s.canoe!.teams;
+      result = { stage, out: [], reason: r };
+    } else if (stage === "toenail") {
+      const toe = this.s.toe!;
+      const teams = toe.teams;
       const scores = teams.map((t) => t.score);
       const winner = scores[0] === scores[1] ? (this.random() < 0.5 ? 0 : 1) : scores[0] > scores[1] ? 0 : 1;
-      const out = this.s.settings.knockouts ? teams[1 - winner].members.filter((pk) => this.s.players[pk]) : [];
-      for (const pk of out) this.s.players[pk].out = stage;
-      result = { stage, winner, scores, out, reason };
+      // rank points for everyone who played, the bonus for the winners
+      const played = teams.flatMap((t) => t.members).filter((pk) => this.s.players[pk]);
+      const raw = Object.fromEntries(played.map((pk) => [pk, toe.pts[pk] ?? 0]));
+      const ranks = rankPoints(raw);
+      for (const pk of played) this.s.scores[pk] = { toe: ranks[pk].pts, toeRank: ranks[pk].rank, toeOf: played.length, bonus: teams[winner].members.includes(pk) ? TOE_BONUS : 0 };
+      // the lowest scorers walk the plank, so the boats fill up with exactly 3 each
+      const n = plankCount(played.length, ko);
+      const plank = n ? standings(this.publicState(), played).slice(-n).map((x) => x.pk) : [];
+      for (const pk of plank) this.s.players[pk].out = "plank";
+      result = { stage, winner, scores, out: plank, plank, crews: this.makeCrews(this.alive()), reason: r };
+    } else if (stage === "canoe") {
+      const c = this.s.canoe!;
+      const order = raceOrder(c.teams);
+      order.forEach((ti, i) => {
+        for (const pk of c.teams[ti].members) {
+          if (!this.s.players[pk]) continue;
+          const sc = (this.s.scores[pk] ??= {});
+          sc.boat = boatPoints(i + 1, order.length);
+          sc.boatPlace = i + 1;
+          sc.boatOf = order.length;
+        }
+      });
+      // only the top 5 totals go on to Drunk as Nails: everyone else into the alligator pit
+      const racers = c.teams.flatMap((t) => t.members).filter((pk) => this.s.players[pk]);
+      const ranked = standings({ ...this.publicState(), canoe: undefined }, racers);
+      const pit = ko ? ranked.slice(FINALISTS).map((x) => x.pk) : [];
+      for (const pk of pit) this.s.players[pk].out = "pit";
+      result = { stage, order, out: pit, pit, reason: r };
     } else {
       const d = this.s.drunk!;
       const ranked = Object.entries(d.drinkers).sort((a, b) => b[1].total - a[1].total);
       const champion = sick ?? ranked[0]?.[0];
       if (sick) d.sick = sick;
-      const out = ranked.map(([pk]) => pk).filter((pk) => pk !== champion && this.s.settings.knockouts);
+      const out = ranked.map(([pk]) => pk).filter((pk) => pk !== champion && ko);
       for (const pk of out) if (this.s.players[pk]) this.s.players[pk].out = "drunk";
-      result = { stage, out, champion, reason };
+      result = { stage, out, champion, reason: r };
       this.s.champion = champion;
     }
     this.s.result = result;
-    this.s.results = [...this.s.results.filter((r) => r.stage !== stage), result];
+    this.s.results = [...this.s.results.filter((x) => x.stage !== stage), result];
     this.changed();
     this.onFinish?.(result);
   }
@@ -434,6 +587,7 @@ export class Game {
     const mine = (toe.scored[pk] ??= []);
     if (mine.includes(c.word)) return { ok: false, message: `again: You already scored “${c.word}”` };
     mine.push(c.word);
+    toe.pts[pk] = (toe.pts[pk] ?? 0) + c.pts;
     const team = toe.teams[ti as 0 | 1];
     team.raw += c.pts;
     const big = Math.max(toe.teams[0].members.length, toe.teams[1].members.length);
@@ -447,59 +601,31 @@ export class Game {
     return { ok: true, message: `scored: ${c.word} +${c.pts}` };
   }
 
-  // ───── Game 2: steering ─────
+  // ───── Games 2 and 3: the slider (steers your boat / moves your toenail) ─────
 
   steer(pk: string, v: number): Result {
-    if (this.s.stage !== "canoe" || !this.s.canoe) throw new GameError("That game isn't on");
+    const st = this.s.stage;
+    if ((st !== "canoe" || !this.s.canoe) && (st !== "drunk" || !this.s.drunk)) throw new GameError("That game isn't on");
     const p = this.s.players[pk];
     if (!p || p.out) throw new GameError("You're watching this one from the shore");
-    const c = this.s.canoe;
-    if (!c.teams.some((t) => t.members.includes(pk))) throw new GameError("You're not in a canoe");
-    // sliders can be set during the 3-2-1, so teams can line up before the off
-    c.sliders[pk] = Math.round(Math.max(-1, Math.min(1, Number(v) || 0)) * 100) / 100;
+    const val = Math.round(Math.max(-1, Math.min(1, Number(v) || 0)) * 100) / 100;
+    if (st === "canoe") {
+      const c = this.s.canoe!;
+      if (!c.teams.some((t) => t.members.includes(pk))) throw new GameError("You're not in a boat");
+      // sliders can be set during the 3-2-1, so crews can line up before the off
+      c.sliders[pk] = val;
+    } else {
+      const d = this.s.drunk!;
+      const dr = d.drinkers[pk];
+      if (!dr) throw new GameError("You're not in the Drunk as Nails");
+      const a = d.arenas[dr.arena];
+      const i = a?.pirates.indexOf(pk) ?? -1;
+      if (i < 0) throw new GameError("You're not in the Drunk as Nails");
+      a.nails[i] = nailX(val);
+    }
     this.steered.add(pk);
     this.changed();
     return { ok: true, message: "steering" };
-  }
-
-  // ───── Game 3: the drinks wheel ─────
-
-  stop(pk: string, spinId: number, t: number): Result {
-    this.playing("drunk", pk);
-    const d = this.s.drunk!.drinkers[pk];
-    if (!d) throw new GameError("You're not at the table");
-    if (d.spin.id !== spinId) return { ok: false, message: "late: That spin is already over" };
-    const now = this.now();
-    if (now < d.spin.startAt + STOP_AFTER_MS) throw new GameError("Wait for the wheel to spin");
-    // the moment they pressed, by the server's clock (allowing for a slow connection)
-    let at = Number.isFinite(t) ? t : now;
-    at = Math.max(at, now - MAX_LAG_MS, d.spin.startAt + STOP_AFTER_MS);
-    at = Math.min(at, now);
-    const slice = sliceAt(wheelAngle(d.spin, at - d.spin.startAt));
-    const got = SLICES[slice].drinks;
-    d.total += got;
-    d.spins++;
-    // keep where the wheel stopped, so pages draw it resting there while the pirate drinks
-    d.last = { slice, got, doubled: false, at: now, angle: wheelAngle(d.spin, at - d.spin.startAt) % 360 };
-    d.spin = { id: spinId + 1, startAt: now + DRINK_MS, ...newMotion(this.random) };
-    this.changed();
-    if (d.total >= this.s.settings.drunkLimit) this.finish("sick", pk);
-    return { ok: true, message: `drink: ${slice} ${got} ${at}` };
-  }
-
-  double(pk: string): Result {
-    this.playing("drunk", pk);
-    const d = this.s.drunk!.drinkers[pk];
-    if (!d?.last) throw new GameError("Spin first");
-    if (d.doubleUsed) throw new GameError("You already used your double");
-    if (this.now() > d.last.at + DRINK_MS) throw new GameError("Too late: double it while he drinks");
-    d.doubleUsed = true;
-    d.total += d.last.got;
-    d.last.got *= 2;
-    d.last.doubled = true;
-    this.changed();
-    if (d.total >= this.s.settings.drunkLimit) this.finish("sick", pk);
-    return { ok: true, message: `doubled: ${d.last.got}` };
   }
 
   // ───── the prize ─────
@@ -564,6 +690,7 @@ export class Game {
       goAt: s.goAt,
       deadline: s.deadline,
       players,
+      scores: s.scores,
       toe: s.toe,
       canoe: s.canoe,
       drunk: s.drunk,

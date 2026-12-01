@@ -4,16 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#061726">
-  <title>Pirate Life</title>
+  <title>Shiver Me Toenails</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap">
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="/brand/bimi-logo.svg">
 </head>
 <body class="play-page" data-screen="loading">
+  <!-- the show's logo and name, on every screen (so screenshots and recordings carry it) -->
+  <div id="brand" class="brand-strip"><img src="/brand/shipshow-boat.png" alt=""><span>BITCOIN SHIP SHOW</span></div>
   <section data-show="loading"><p class="muted center">Hoisting the sails…</p></section>
 
   <section data-show="join" class="card join-card">
-    <h1 class="pl-logo">Pirate Life</h1>
+    <h1 class="pl-logo">Shiver Me Toenails</h1>
     <p class="si-prize">🏆 The champion wins <b><span class="prize-sats">5,000</span> sats</b> and the Championship Belt!</p>
     <div class="si-nostr">
       <button type="button" class="si-btn si-purple" id="si-ext" hidden>🟣 Sign in with Nostr</button>
@@ -55,6 +57,7 @@
   <section data-show="toenail" class="pl-game pl-toe">
     <div class="pl-bar"><div id="toe-scores" class="toe-scores"></div><span id="toe-clock" class="pl-clock"></span></div>
     <div id="toe-box" class="pl-scene"></div>
+    <div id="toe-mine" class="toe-mine"></div>
     <div class="toe-call">Type words from the <b>Bitcoin whitepaper</b> here.<br>They make the toenails grow!<small>Words that appear more often in the whitepaper score more points.</small><span class="steer-arrow">⬇</span></div>
     <form id="word-form" class="word-row" autocomplete="off">
       <input id="word" maxlength="30" placeholder="type a word" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send">
@@ -65,8 +68,17 @@
 
   <!-- Game 2 -->
   <section data-show="canoe" class="pl-game pl-canoe">
-    <div class="pl-bar"><span id="canoe-team" class="team-chip"></span><span id="canoe-score" class="pl-score"></span><span id="canoe-clock" class="pl-clock"></span></div>
-    <div id="canoe-box" class="pl-river"></div>
+    <div class="pl-bar"><span id="canoe-team" class="team-chip"></span><span id="canoe-clock" class="pl-clock"></span></div>
+    <div id="canoe-rank" class="rank-chip"></div>
+    <div id="canoe-box" class="pl-river">
+      <div id="canoe-howto" class="howto" hidden>
+        <b>PRACTICE</b>
+        <span>🏁 Win the race.</span>
+        <span>🎚️ You all steer together with the slider.</span>
+        <span>₿ Hit bitcoin to speed up.</span>
+        <span>🚢 Steer around central bank barges.</span>
+      </div>
+    </div>
     <div class="steer">
       <div class="steer-call">HELP STEER YOUR BOAT WITH THE SLIDER<span class="steer-arrow">⬇</span></div>
       <div class="steer-track" id="steer-track">
@@ -79,19 +91,19 @@
 
   <!-- Game 3 -->
   <section data-show="drunk" class="pl-game pl-drunk">
-    <div class="pl-bar"><span class="team-chip solo">Every pirate for themselves</span><span id="drunk-clock" class="pl-clock"></span></div>
-    <div id="drunk-lb" class="drunk-lb"></div>
-    <div class="drunk-me">
-      <div id="me-pirate" class="drinker big"></div>
-      <div class="meter"><i id="me-meter"></i><span id="me-total"></span></div>
+    <div class="pl-bar"><span id="drunk-chip" class="team-chip solo"></span><span id="drunk-clock" class="pl-clock"></span></div>
+    <div id="arena-box" class="pl-arena">
+      <div id="drunk-howto" class="howto" hidden>
+        <b>GET YOUR PIRATE DRUNK</b>
+        <span>🍺 Bump drinks to your pirate with the toenail.</span>
+        <span>🎚️ Move the toenail with the slider.</span>
+        <span>🤮 First pirate to puke is the Grand Shipshow Champion!</span>
+      </div>
     </div>
-    <div id="me-wheel" class="wheel-box"></div>
-    <div id="drink-say" class="drink-say"></div>
-    <div class="drunk-btns">
-      <button type="button" id="stop" class="big-btn stop" disabled>STOP!</button>
-      <button type="button" id="dbl" class="big-btn dbl" hidden>DOUBLE IT! ×2</button>
+    <div class="steer">
+      <div class="steer-call">MOVE YOUR TOENAIL WITH THE SLIDER<span class="steer-arrow">⬇</span></div>
+      <div class="steer-track"><input id="nail" class="slider" type="range" min="-100" max="100" value="0" step="1" aria-label="Move your toenail"></div>
     </div>
-    <p class="pl-how small">First pirate to throw up wins. You can <b>double</b> one drink, once, while they're drinking it.</p>
   </section>
 
   <!-- knocked out: watch the rest -->

@@ -513,3 +513,88 @@ body[data-stage="warmup"] .bd-panel.see { padding-top: 70px; } body[data-stage="
 .card h3 { color: var(--gold); }
 .host .card h3 .small { font-family: Arial, sans-serif; font-size: 13px; }
 .host-err { margin-top: 10px; font: 900 22px Arial, sans-serif; color: #fff; background: #8a1f1f; border: 3px solid #ff6b5a; padding: 10px 14px; }
+
+/* ═════════════ v2: cumulative scores, boat race, toenail paddles ═════════════ */
+/* the show's logo and name on every screen. Phones: a slim strip across the top, in the page's flow,
+   so it never sits on top of anything. Board: top-right corner, clear of the title, clock and QR. */
+:root { --brand-h: 30px; }
+.brand-strip { position: relative; z-index: 30; height: var(--brand-h); display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(6, 23, 38, .92); border-bottom: 2px solid var(--gold); font: 900 14px/1 Arial, sans-serif; letter-spacing: .14em; color: #fff; }
+.brand-strip img { height: 24px; width: auto; }
+body.play-page .pl-game, body.play-page .pl-msg, body.play-page .pl-watch, body.play-page .pl-warm { min-height: calc(100dvh - var(--brand-h)); }
+.bd-brand { position: absolute; z-index: 13; right: 16px; top: 14px; display: flex; align-items: center; gap: 10px; background: rgba(6, 23, 38, .85); border: 3px solid var(--gold); padding: 6px 14px 6px 8px; font: 900 22px/1.05 Arial, sans-serif; letter-spacing: .08em; color: #fff; pointer-events: none; }
+.bd-brand img { height: 58px; width: auto; }
+
+/* the big "wait for the host" sign */
+.wait-sign { margin: 14px 0 6px; padding: 14px 12px; text-align: center; font: 900 clamp(20px, 6vw, 30px)/1.15 "Arial Black", Arial, sans-serif; color: #111; background: #ffd23f; border: 4px solid #111; box-shadow: 0 6px 0 #b38f12; animation: blink 1.8s ease-in-out infinite; }
+.wait-sign.big { font-size: 46px; padding: 18px 40px; max-width: 1500px; margin: 10px auto; }
+.pl-hint { font: 700 20px/1.3 Arial, sans-serif; color: #fff; background: rgba(30, 111, 166, .5); border: 2px solid #6bc4ff; padding: 8px 10px; margin: 10px 0; }
+.pl-hint b { color: #ffd23f; }
+/* the plank / top-5 warnings: very legible */
+.plank-warn { margin: 12px 0; padding: 12px; text-align: center; background: #7a1616; border: 4px solid #ff6b5a; color: #fff; }
+.plank-warn b { display: block; font: 900 clamp(20px, 6.2vw, 30px)/1.1 "Arial Black", Arial, sans-serif; text-shadow: 0 2px 0 #000; }
+.plank-warn span { display: block; font: 700 16px/1.3 Arial, sans-serif; margin-top: 6px; }
+.plank-warn.big { max-width: 1500px; padding: 16px 40px; margin: 8px auto; }
+.plank-warn.big b { font-size: 50px; } .plank-warn.big span { font-size: 28px; }
+.every { font: 900 clamp(24px, 7.5vw, 40px)/1.1 "Arial Black", Arial, sans-serif; color: #ff6b5a; text-shadow: 0 3px 0 #000; margin: 6px 0 10px; }
+.every.big { font-size: 72px; }
+.team-big small .face { width: 26px; height: 26px; }
+/* a round's result on phones */
+.res { display: flex; flex-direction: column; gap: 6px; font: 18px/1.3 Arial, sans-serif; }
+.res > b, .res { font-weight: 900; }
+.res span { font-weight: 700; } .res span b { color: #ffd23f; }
+.res-total { font-size: 22px; }
+.res-through { font: 900 24px "Arial Black", Arial, sans-serif; color: #6dff9c; }
+
+/* Toe Boats on phones */
+.pl-canoe { gap: 6px; }
+.pl-canoe .pl-river { flex: 1; min-height: 40vh; }
+.rank-chip { text-align: center; font: 900 clamp(20px, 6vw, 28px)/1.15 Arial, sans-serif; color: #fff; background: rgba(6, 23, 38, .88); border: 4px solid var(--parch-dk); padding: 6px 8px; }
+.rank-chip b { font-size: 1.25em; }
+.rank-chip small { display: block; font: 700 14px/1.2 Arial, sans-serif; margin-top: 2px; }
+.rank-chip.good { border-color: #6dff9c; background: rgba(20, 90, 40, .9); }
+.rank-chip.bad { border-color: #ff6b5a; background: rgba(120, 20, 20, .9); }
+.howto { position: absolute; z-index: 2; left: 8px; right: 44px; top: 8px; display: flex; flex-direction: column; gap: 3px; background: rgba(6, 23, 38, .86); border: 3px solid #ffd23f; padding: 8px 10px; font: 800 clamp(15px, 4.4vw, 19px)/1.25 Arial, sans-serif; color: #fff; pointer-events: none; }
+.howto b { font: 900 clamp(18px, 5.4vw, 24px) "Arial Black", Arial, sans-serif; color: #ffd23f; }
+#nail { width: 100%; height: 56px; appearance: none; background: transparent; border: 0; padding: 0; }
+#nail::-webkit-slider-runnable-track { height: 18px; background: linear-gradient(90deg, #6b4a22, #e2cf86 50%, #6b4a22); border: 3px solid var(--gold); }
+#nail::-moz-range-track { height: 18px; background: linear-gradient(90deg, #6b4a22, #e2cf86 50%, #6b4a22); border: 3px solid var(--gold); }
+#nail::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; margin-top: -18px; border-radius: 50%; background: radial-gradient(#ffd23f, #b38f12); border: 4px solid var(--ink); }
+#nail::-moz-range-thumb { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(#ffd23f, #b38f12); border: 4px solid var(--ink); }
+.pl-drunk .steer-track { padding-top: 4px; }
+
+/* Grog Hut on phones */
+.pl-arena { position: relative; flex: 1; min-height: 46vh; border: 3px solid var(--gold); overflow: hidden; background: #1a0f08; }
+.pl-arena canvas, .sv-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pl-arena .howto { right: 8px; }
+.sv-canvas { position: absolute; inset: 0; }
+.toe-mine { text-align: center; font: 700 18px Arial, sans-serif; color: #fff; } .toe-mine b { color: #ffd23f; font-size: 1.2em; }
+
+/* board: live standings (top 10, top 5 bold) and the practice instructions */
+.bd-lb { position: absolute; z-index: 6; right: 16px; top: 120px; width: 400px; background: rgba(6, 23, 38, .88); border: 4px solid var(--gold); padding: 10px 12px; font: 24px/1.2 Arial, sans-serif; color: var(--parch); }
+.bd-lb h3 { margin: 0 0 6px; font: 900 24px "Arial Black", Arial, sans-serif; color: #ffd23f; letter-spacing: .04em; }
+.bd-lb .lb { display: flex; align-items: center; gap: 8px; padding: 3px 0; opacity: .8; }
+.bd-lb .lb.in { opacity: 1; font-weight: 900; color: #fff; }
+.bd-lb .lb.in .lb-n { color: #ffd23f; }
+.bd-lb .lb-r { width: 1.6em; text-align: right; } .bd-lb .face { width: 34px; height: 34px; }
+.bd-lb .lb-n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-lb .lb b { font: 900 26px "Arial Black", Arial, sans-serif; }
+.bd-lb .lb-cut { margin: 4px 0; padding: 3px 0; text-align: center; font: 900 16px Arial, sans-serif; color: #6dff9c; border-top: 3px dashed #6dff9c; border-bottom: 3px dashed #6dff9c; }
+.bd-howto { position: absolute; z-index: 6; left: 16px; top: 150px; width: 420px; display: flex; flex-direction: column; gap: 6px; background: rgba(6, 23, 38, .9); border: 4px solid #ffd23f; padding: 14px 16px; font: 800 28px/1.25 Arial, sans-serif; color: #fff; }
+.bd-howto b { font: 900 40px "Arial Black", Arial, sans-serif; color: #ffd23f; }
+/* board: the crews before Toe Boats */
+.boat-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 1700px; }
+.boat-card { display: flex; flex-direction: column; gap: 2px; min-width: 230px; background: color-mix(in srgb, var(--tc) 35%, rgba(6, 23, 38, .9)); border: 4px solid var(--tc); padding: 8px 12px; font: 700 20px Arial, sans-serif; text-align: left; }
+.boat-card b { font: 900 24px "Arial Black", Arial, sans-serif; color: #fff; }
+.boat-card span { display: flex; align-items: center; gap: 6px; } .boat-card .face { width: 28px; height: 28px; }
+.bd-sub.small { font-size: 26px; padding: 6px 18px; }
+/* board lobby: room for the plank warning */
+body[data-stage="lobby"] .bd-panel { gap: 12px; }
+body[data-stage="lobby"] .bd-panel .pl-logo.huge { font-size: 110px; }
+body[data-stage="lobby"] .bd-panel .wait-sign.big, body[data-stage="lobby"] .bd-panel .plank-warn.big { margin-right: 300px; }
+/* v2 fixes */
+.bd-banner.compact { font-size: 40px; top: 100px; padding: 10px 28px; }
+.bd-panel.see .wait-sign.big { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; width: max-content; max-width: 1500px; }
+.bd-lb { width: 360px; right: 12px; }
+.pl-drunk { justify-content: flex-start; }
+.pl-drunk .pl-arena { flex: none; width: 100%; aspect-ratio: 124 / 120; min-height: 0; }
+.res > b { font-size: 22px; color: #fff; }

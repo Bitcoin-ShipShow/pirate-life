@@ -132,7 +132,7 @@ function uriFor(p: Pending, callback?: string) {
     clientPubkey: getPublicKey(hexToBytes(p.sk)),
     relays: p.relays,
     secret: p.secret,
-    name: "Pirate Life",
+    name: "Shiver Me Toenails",
     url: location.origin,
     perms: PERMS,
   });

@@ -32,7 +32,7 @@ const SHOW_KEY = hexToBytes(secretFile("show.key", process.env.SHOW_KEY_HEX, () 
 const SHOW_PUBKEY = getPublicKey(SHOW_KEY);
 
 const game = new Game({ dataDir: DATA_DIR });
-const PRIZE_NOTE = "Pirate Life prize from the Bitcoin Shipshow 🏴‍☠️";
+const PRIZE_NOTE = "Shiver Me Toenails prize from the Bitcoin Shipshow 🏴‍☠️";
 
 // The Championship Belt (a Nostr badge) for the champion, if they signed in with Nostr.
 const BADGE_IMAGES = (process.env.BADGE_IMAGE_BASE || `${PUBLIC_URL}/badges`).replace(/\/+$/, "");
@@ -45,7 +45,7 @@ game.onFinish = (r) => {
   try {
     const to = nip19decode(pl.npub).data as string;
     game.giveBadge(r.champion, "champion");
-    void badges.award("champion", to, "Champion of Pirate Life on the Bitcoin Shipshow").catch((e) => console.warn("[badges]", e.message));
+    void badges.award("champion", to, "Champion of Shiver Me Toenails on the Bitcoin Shipshow").catch((e) => console.warn("[badges]", e.message));
   } catch {
     /* not a real npub */
   }
@@ -85,8 +85,6 @@ const relay = new GameRelay(async (ev: Event) => {
     if (ev.kind === KIND.join) return game.join(ev.pubkey, String(body.name ?? ""), { avatar: Number(body.avatar) || undefined });
     if (ev.kind === KIND.word) return game.word(ev.pubkey, String(body.text ?? ""));
     if (ev.kind === KIND.steer) return game.steer(ev.pubkey, Number(body.v));
-    if (ev.kind === KIND.stop) return game.stop(ev.pubkey, Number(body.spin), Number(body.t));
-    if (ev.kind === KIND.double) return game.double(ev.pubkey);
     if (ev.kind === KIND.answer) return game.answer(ev.pubkey, String(body.text ?? ""));
     if (ev.kind === KIND.prize) {
       if (!body.qr) return game.claimPrize(ev.pubkey, String(body.address ?? ""));
@@ -109,11 +107,11 @@ const relay = new GameRelay(async (ev: Event) => {
 });
 relay.showPubkey = SHOW_PUBKEY;
 
-// Each update is the whole state, so bursts are sent as one. During the canoe race boats move
-// every 50 ms: updates go out every 100 ms then (pages smooth between them), else every 200 ms.
+// Each update is the whole state, so bursts are sent as one. During the boat race and the Drunk as Nails
+// things move every 20–50 ms: updates go out every 100 ms then (pages smooth between them), else every 200 ms.
 let pending: NodeJS.Timeout | null = null;
 let lastPublish = 0;
-const publishGap = () => (game.s.stage === "canoe" && game.s.phase === "play" ? 100 : 200);
+const publishGap = () => ((game.s.stage === "canoe" || game.s.stage === "drunk") && (game.s.phase === "play" || game.s.phase === "practice") ? 100 : 200);
 function publishState() {
   if (pending) clearTimeout(pending);
   pending = null;

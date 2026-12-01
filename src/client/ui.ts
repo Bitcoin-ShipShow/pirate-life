@@ -1,9 +1,10 @@
-// Pieces the board and the player pages share: small helpers, and the three game scenes
-// (the pirate and his toenails, the river, the drinking table).
+// Pieces the board and the player pages share: small helpers, and the game scenes
+// (the pirate and his toenails, the river race, the Drunk as Nails arena).
 
-import type { Boat, PubState } from "../shared/types.ts";
-import { River, BOAT_HALF_LENGTH, type Coin } from "../shared/river.ts";
-import { SLICES, wheelAngle } from "../shared/wheel.ts";
+import type { Arena, Boat, PubState } from "../shared/types.ts";
+import { River, BANKS, BARGE_HALF_LENGTH, BARGE_HALF_WIDTH, BOAT_HALF_LENGTH, type Coin } from "../shared/river.ts";
+import { DRINK_R, DRINKS, feel, H as AH, moveDrink, mouthOf, NAIL_LEN, NAIL_Y, nailEnds, PIRATE_H, pirateX, W as AW } from "../shared/arena.ts";
+import { CREW_ASPECT, CREW_MOUTH, crewOf } from "../shared/crew.ts";
 import { serverNow } from "./net.ts";
 
 export function esc(s: unknown): string {
@@ -27,8 +28,9 @@ export function toast(msg: string, kind: "info" | "error" | "ok" = "info") {
   setTimeout(() => el.remove(), 3100);
 }
 
+const running = (s: PubState) => s.phase === "play" || s.phase === "practice";
 export function secondsLeft(s: PubState) {
-  if (s.phase !== "play") return 0;
+  if (!running(s)) return 0;
   return Math.max(0, Math.ceil((s.deadline - Math.max(serverNow(), s.goAt)) / 1000));
 }
 export function clockText(sec: number) {
@@ -36,7 +38,7 @@ export function clockText(sec: number) {
 }
 /** 3, 2, 1 before the start (0 once it's on). */
 export function countdownLeft(s: PubState) {
-  return s.phase === "play" ? Math.max(0, Math.ceil((s.goAt - serverNow()) / 1000)) : 0;
+  return running(s) ? Math.max(0, Math.ceil((s.goAt - serverNow()) / 1000)) : 0;
 }
 
 export function pic(s: PubState, pk: string) {
@@ -78,33 +80,48 @@ export function img(src: string) {
   }
   return i;
 }
+const ready = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
+
+/** Race time (s) right now. */
+export function raceTime(s: PubState) {
+  return Math.max(0, (serverNow() - s.goAt) / 1000);
+}
 
 /** Where a boat is right now: the last update, moved on by the time since (smooth between updates). */
-export function boatNow(river: River, b: Boat, simAt: number, running: boolean): Boat {
+export function boatNow(river: River, b: Boat, simAt: number, running: boolean, goAt: number): Boat {
   const c = { ...b };
-  if (!running) return c;
+  if (!running || c.fin !== undefined) return c;
   const ahead = Math.min(0.3, Math.max(0, (serverNow() - simAt) / 1000));
-  if (ahead > 0) river.step(c, b.steer, ahead, new Set(river.coins.map((k) => k.id)));
+  if (ahead > 0) river.step(c, b.steer, ahead, new Set(river.coins.map((k) => k.id)), (serverNow() - goAt) / 1000);
   return c;
 }
 
-export function drawRiver(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  river: River,
-  boat: Boat,
-  got: Set<number>,
-  opts: { color: string; faces: string[]; label?: string; sinking?: number; ashore?: boolean; t: number },
-) {
-  const scale = w / 42; // px per metre: a little wider than the river
-  const camD = boat.d;
-  const camX = river.center(boat.d + 12) * 0.6 + boat.x * 0.4;
-  const boatY = h * 0.72;
-  const sx = (x: number) => w / 2 + (x - camX) * scale;
-  const sy = (d: number) => boatY - (d - camD) * scale;
-  const d0 = camD - (h - boatY) / scale - 4;
-  const d1 = camD + boatY / scale + 4;
+const riverCache = { key: "", river: null as River | null };
+export function riverFor(s: PubState) {
+  const key = `${s.canoe?.seed}:${s.canoe?.len}`;
+  if (riverCache.key !== key && s.canoe) {
+    riverCache.key = key;
+    riverCache.river = new River(s.canoe.seed, s.canoe.len);
+  }
+  return riverCache.river;
+}
+
+export interface Cam {
+  /** The distance down the river shown at screen height `y`, and the across-position at the middle. */
+  d: number;
+  x: number;
+  y: number;
+  /** px per metre */
+  scale: number;
+}
+
+/** The river, the bitcoins, the barges and the finish, seen from above. Downstream is up the screen. */
+export function drawCourse(ctx: CanvasRenderingContext2D, w: number, h: number, river: River, cam: Cam, opts: { t: number; raceT: number; got?: Set<number> }) {
+  const { scale } = cam;
+  const sx = (x: number) => w / 2 + (x - cam.x) * scale;
+  const sy = (d: number) => cam.y - (d - cam.d) * scale;
+  const d0 = cam.d - (h - cam.y) / scale - 6;
+  const d1 = cam.d + cam.y / scale + 6;
   // the banks: painted jungle, fixed to the ground so it slides past as the boat sails
   ctx.fillStyle = paintPattern(ctx, "/art/jungle.webp", 34 * scale, sx(0), sy(0)) ?? "#3f7a2f";
   ctx.fillRect(0, 0, w, h);
@@ -115,7 +132,6 @@ export function drawRiver(
     left.push([sx(c - hw), sy(d)]);
     right.push([sx(c + hw), sy(d)]);
   }
-  // sand edge, then water
   const poly = (pad: number, fill: string | CanvasPattern) => {
     ctx.beginPath();
     left.forEach(([x, y], i) => (i ? ctx.lineTo(x - pad, y) : ctx.moveTo(x - pad, y)));
@@ -126,9 +142,7 @@ export function drawRiver(
   };
   poly(scale * 1.3, "#d8c08a");
   poly(scale * 0.5, "rgba(120,96,50,.35)");
-  // painted water, drifting gently downstream
   poly(0, paintPattern(ctx, "/art/water.webp", 22 * scale, sx(0), sy(0) - (opts.t / 1000) * 1.5 * scale) ?? "#2f86b8");
-  // ripples drifting downstream
   ctx.strokeStyle = "rgba(220,245,255,.22)";
   ctx.lineWidth = Math.max(1, scale * 0.12);
   for (let d = Math.floor(d0 / 5) * 5; d < d1; d += 5) {
@@ -142,11 +156,10 @@ export function drawRiver(
       ctx.stroke();
     }
   }
-  // the beach at the end of the race
-  const run = river.length - 60; // where the clock runs out
-  if (d1 > run) {
-    // a sandy beach across the river's end, with a frothy waterline and a few palms
-    const yEdge = sy(run + 6);
+  // the finish line, and the beach just past it
+  const fin = river.length;
+  if (d1 > fin - 2 && d0 < fin + 40) {
+    const yEdge = sy(fin + 14);
     const sand = ctx.createLinearGradient(0, yEdge - scale * 12, 0, yEdge);
     sand.addColorStop(0, "#e2c27e");
     sand.addColorStop(1, "#f1dca4");
@@ -157,61 +170,99 @@ export function drawRiver(
     for (let x = w; x >= 0; x -= scale) ctx.lineTo(x, yEdge + Math.sin(x / (scale * 2.2) + opts.t / 500) * scale * 0.35);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,.85)";
-    ctx.lineWidth = scale * 0.45;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += scale) ctx.lineTo(x, yEdge + Math.sin(x / (scale * 2.2) + opts.t / 500) * scale * 0.35);
-    ctx.stroke();
     ctx.font = `${scale * 4}px serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     for (const fx of [0.12, 0.3, 0.74, 0.9]) ctx.fillText("🌴", w * fx, yEdge - scale * (2 + 3 * ((fx * 7) % 1)));
+    // chequered line across the river
+    const y = sy(fin), c = river.center(fin), hw = river.halfWidth(fin) + 1.3;
+    const sq = scale * 1.1;
+    for (let x = sx(c - hw), k = 0; x < sx(c + hw); x += sq, k++) {
+      for (let r = 0; r < 2; r++) {
+        ctx.fillStyle = (k + r) % 2 ? "#111" : "#fff";
+        ctx.fillRect(x, y - sq + r * sq, sq, sq);
+      }
+    }
+    ctx.font = `900 ${scale * 2.4}px Arial Black, Arial, sans-serif`;
+    ctx.textBaseline = "bottom";
+    ctx.lineWidth = scale * 0.4;
+    ctx.strokeStyle = "#000";
+    ctx.fillStyle = "#ffd23f";
+    ctx.strokeText("FINISH", sx(c), y - sq * 1.4);
+    ctx.fillText("FINISH", sx(c), y - sq * 1.4);
   }
-  // coins
+  // bitcoins
   for (const k of river.coins) {
-    if (k.d < d0 || k.d > d1 || got.has(k.id)) continue;
+    if (k.d < d0 || k.d > d1 || opts.got?.has(k.id)) continue;
     drawCoin(ctx, k, sx(k.x), sy(k.d), scale, opts.t);
   }
-  // the boat: a toenail canoe with the crew aboard
+  // central bank barges, drifting across
+  for (const g of river.barges) {
+    if (g.d < d0 - BARGE_HALF_LENGTH || g.d > d1 + BARGE_HALF_LENGTH) continue;
+    drawBarge(ctx, g.bank, sx(river.bargeX(g, opts.raceT)), sy(g.d), scale, opts.t);
+  }
+}
+
+/** A toenail canoe from above with its crew's heads, a halo in the boat's colour, and (optionally) its name. */
+export function drawBoat(ctx: CanvasRenderingContext2D, x: number, y: number, boat: Boat, scale: number, opts: { color: string; faces: string[]; label?: string; alpha?: number; raceT: number; me?: boolean; tag?: boolean }) {
   ctx.save();
-  ctx.translate(sx(boat.x), sy(boat.d));
+  ctx.globalAlpha = opts.alpha ?? 1;
+  ctx.translate(x, y);
+  ctx.save();
   ctx.rotate(boat.h);
-  if (opts.sinking) {
-    ctx.globalAlpha = Math.max(0, 1 - opts.sinking);
-    ctx.rotate(opts.sinking * 0.8);
-    ctx.scale(1 - opts.sinking * 0.4, 1 - opts.sinking * 0.4);
-  }
-  const L = BOAT_HALF_LENGTH * scale * 1.25, W = L * 0.36;
-  const hull = img("/art/canoe-top.webp");
-  // a halo in the team's colour, so each team can find its boat at a glance
-  ctx.beginPath();
-  ctx.ellipse(0, 0, W * 0.75, L * 1.02, 0, 0, Math.PI * 2);
-  ctx.fillStyle = opts.color + "55";
-  ctx.fill();
-  if (hull.complete && hull.naturalWidth) ctx.drawImage(hull, -W, -L, W * 2, L * 2);
-  const n = Math.min(opts.faces.length, 8);
-  const fr = Math.min(W * 0.42, (L * 1.25) / Math.max(1, n));
-  for (let i = 0; i < n; i++) {
-    const y = -L * 0.62 + ((i + 0.5) * (L * 1.24)) / n;
-    const im = img(opts.faces[i]);
-    if (im.complete && im.naturalWidth) ctx.drawImage(im, -fr, y - fr, fr * 2, fr * 2);
-  }
-  ctx.restore();
-  if (opts.sinking) {
-    ctx.fillStyle = "rgba(220,240,255,.7)";
-    for (let i = 0; i < 6; i++) {
+  const L = BOAT_HALF_LENGTH * scale * 1.25, Wd = L * 0.36;
+  // speed lines after a bitcoin
+  if (boat.boost !== undefined && opts.raceT - boat.boost < 1.4 && boat.fin === undefined) {
+    const k = 1 - (opts.raceT - boat.boost) / 1.4;
+    ctx.strokeStyle = `rgba(255, 200, 60, ${0.8 * k})`;
+    ctx.lineWidth = scale * 0.35;
+    for (const off of [-0.6, 0, 0.6]) {
       ctx.beginPath();
-      ctx.arc(sx(boat.x) + Math.sin(opts.t / 200 + i) * scale * 2, sy(boat.d) - ((opts.t / 8 + i * 30) % (scale * 6)), scale * 0.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(off * Wd, L * 1.05);
+      ctx.lineTo(off * Wd * 1.3, L * (1.6 + k));
+      ctx.stroke();
     }
   }
+  ctx.beginPath();
+  ctx.ellipse(0, 0, Wd * 0.8, L * 1.05, 0, 0, Math.PI * 2);
+  const bumped = boat.bump !== undefined && opts.raceT - boat.bump < 0.6;
+  ctx.fillStyle = bumped ? "rgba(255,60,40,.7)" : opts.color + (opts.me ? "aa" : "66");
+  ctx.fill();
+  if (opts.me) {
+    ctx.lineWidth = scale * 0.3;
+    ctx.strokeStyle = "#ffd23f";
+    ctx.stroke();
+  }
+  const hull = img("/art/canoe-top.webp");
+  if (ready(hull)) ctx.drawImage(hull, -Wd, -L, Wd * 2, L * 2);
+  const n = Math.min(opts.faces.length, 4);
+  const fr = Math.min(Wd * 0.48, (L * 1.25) / Math.max(1, n));
+  for (let i = 0; i < n; i++) {
+    const fy = -L * 0.62 + ((i + 0.5) * (L * 1.24)) / n;
+    const im = img(opts.faces[i]);
+    if (ready(im)) ctx.drawImage(im, -fr, fy - fr, fr * 2, fr * 2);
+  }
+  ctx.restore();
+  if (opts.label) {
+    // a small name tag just behind the boat, so tags of boats side by side don't cover each other
+    ctx.font = `900 ${Math.max(11, scale * 0.72)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const ty = L * 1.25 + scale * 1.1;
+    const tw = ctx.measureText(opts.label).width + scale * 0.6;
+    ctx.fillStyle = "rgba(6,23,38,.8)";
+    ctx.fillRect(-tw / 2, ty - scale * 1.0, tw, scale * 1.05);
+    ctx.fillStyle = opts.color;
+    ctx.fillText(opts.label, 0, ty);
+  }
+  ctx.restore();
 }
 
 /** A painted picture as a repeating pattern, `size` px per tile, its corner at (ox, oy) on screen. */
 const patterns = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasPattern>>();
 function paintPattern(ctx: CanvasRenderingContext2D, src: string, size: number, ox: number, oy: number) {
   const im = img(src);
-  if (!im.complete || !im.naturalWidth) return null;
+  if (!ready(im)) return null;
   let m = patterns.get(ctx);
   if (!m) patterns.set(ctx, (m = new Map()));
   let p = m.get(src);
@@ -223,24 +274,155 @@ function paintPattern(ctx: CanvasRenderingContext2D, src: string, size: number, 
 
 function drawCoin(ctx: CanvasRenderingContext2D, k: Coin, x: number, y: number, scale: number, t: number) {
   const bob = Math.sin(t / 300 + k.id) * scale * 0.15;
-  const r = scale * (k.kind === "bitcoin" ? 1.25 : 1.1);
+  const r = scale * 1.35;
   ctx.save();
   ctx.translate(x, y + bob);
-  ctx.fillStyle = "rgba(255,255,255,.25)";
+  const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2);
+  glow.addColorStop(0, `rgba(255, 190, 40, ${0.55 + 0.25 * Math.sin(t / 200 + k.id)})`);
+  glow.addColorStop(1, "rgba(255, 190, 40, 0)");
+  ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.ellipse(0, r * 0.5, r * 1.2, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 2, 0, Math.PI * 2);
   ctx.fill();
-  {
-    const im = img(k.kind === "bitcoin" ? "/art/coin.webp" : k.kind === "chest" ? "/art/chest.webp" : "/art/rum.webp");
-    if (im.complete && im.naturalWidth) ctx.drawImage(im, -r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
-    else {
-      ctx.font = `${r * 1.8}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(k.kind === "bitcoin" ? "₿" : k.kind === "chest" ? "💰" : "🍾", 0, 0);
-    }
+  const im = img("/art/coin.webp");
+  if (ready(im)) ctx.drawImage(im, -r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
+  else {
+    ctx.fillStyle = "#f7931a";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 ${r * 1.4}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("₿", 0, 0);
   }
   ctx.restore();
+}
+
+/** A central bank's barge from above: a steel hull with its flag and initials painted on the deck. */
+export function drawBarge(ctx: CanvasRenderingContext2D, bank: number, x: number, y: number, scale: number, t: number) {
+  const hw = BARGE_HALF_WIDTH * scale, hl = BARGE_HALF_LENGTH * scale;
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t / 700 + bank) * scale * 0.1);
+  // wake
+  ctx.strokeStyle = "rgba(230,245,255,.45)";
+  ctx.lineWidth = scale * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.9, hl * 0.95);
+  ctx.lineTo(-hw * 1.4, hl * 1.4);
+  ctx.moveTo(hw * 0.9, hl * 0.95);
+  ctx.lineTo(hw * 1.4, hl * 1.4);
+  ctx.stroke();
+  // shadow, hull, rim
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  roundRect(ctx, -hw + scale * 0.4, -hl + scale * 0.5, hw * 2, hl * 2, scale * 1.2);
+  ctx.fill();
+  ctx.fillStyle = "#2c333b";
+  roundRect(ctx, -hw, -hl, hw * 2, hl * 2, scale * 1.2);
+  ctx.fill();
+  ctx.lineWidth = scale * 0.35;
+  ctx.strokeStyle = "#8d99a6";
+  ctx.stroke();
+  ctx.fillStyle = "#454f5a";
+  roundRect(ctx, -hw * 0.8, -hl * 0.88, hw * 1.6, hl * 1.76, scale * 0.6);
+  ctx.fill();
+  // the flag, painted big on the deck
+  const fw = hw * 1.45, fh = fw * 0.62;
+  drawFlag(ctx, BANKS[bank].id, -fw / 2, -hl * 0.78, fw, fh);
+  ctx.strokeStyle = "#111";
+  ctx.lineWidth = scale * 0.15;
+  ctx.strokeRect(-fw / 2, -hl * 0.78, fw, fh);
+  // the initials
+  ctx.font = `900 ${hw * 0.82}px "Arial Black", Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = scale * 0.35;
+  ctx.strokeStyle = "#000";
+  ctx.fillStyle = "#fff";
+  ctx.strokeText(BANKS[bank].id, 0, hl * 0.38);
+  ctx.fillText(BANKS[bank].id, 0, hl * 0.38);
+  ctx.restore();
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+/** Simple flags: the Fed (USA), the ECB (EU), the Bank of Japan, the Bank of England (UK), the BIS (Switzerland, where it sits). */
+export function drawFlag(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, w: number, h: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  if (id === "FED") {
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = i % 2 ? "#fff" : "#b22234";
+      ctx.fillRect(x, y + (i * h) / 7, w, h / 7 + 0.5);
+    }
+    ctx.fillStyle = "#3c3b6e";
+    ctx.fillRect(x, y, w * 0.42, h * 0.57);
+    ctx.fillStyle = "#fff";
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+      ctx.beginPath();
+      ctx.arc(x + w * 0.42 * ((c + 0.5 + (r % 2) * 0.25) / 5.3), y + h * 0.57 * ((r + 0.5) / 4), h * 0.028, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (id === "ECB") {
+    ctx.fillStyle = "#003399";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#ffcc00";
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      star(ctx, x + w / 2 + Math.cos(a) * h * 0.33, y + h / 2 + Math.sin(a) * h * 0.33, h * 0.06);
+    }
+  } else if (id === "BOJ") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#bc002d";
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, h * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === "BOE") {
+    ctx.fillStyle = "#012169";
+    ctx.fillRect(x, y, w, h);
+    const line = (x1: number, y1: number, x2: number, y2: number, lw: number, c: string) => {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    };
+    line(x, y, x + w, y + h, h * 0.2, "#fff");
+    line(x + w, y, x, y + h, h * 0.2, "#fff");
+    line(x, y, x + w, y + h, h * 0.07, "#c8102e");
+    line(x + w, y, x, y + h, h * 0.07, "#c8102e");
+    line(x + w / 2, y, x + w / 2, y + h, h * 0.33, "#fff");
+    line(x, y + h / 2, x + w, y + h / 2, h * 0.33, "#fff");
+    line(x + w / 2, y, x + w / 2, y + h, h * 0.2, "#c8102e");
+    line(x, y + h / 2, x + w, y + h / 2, h * 0.2, "#c8102e");
+  } else {
+    ctx.fillStyle = "#da291c";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#fff";
+    const s = h * 0.6;
+    ctx.fillRect(x + w / 2 - s * 0.1, y + h / 2 - s / 2, s * 0.2, s);
+    ctx.fillRect(x + w / 2 - s / 2, y + h / 2 - s * 0.1, s, s * 0.2);
+  }
+  ctx.restore();
+}
+
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
 }
 
 /** A canvas that keeps itself sized to its box (sharp on phones). */
@@ -263,50 +445,235 @@ export function autoCanvas(box: HTMLElement) {
   return { canvas: c, ctx, size };
 }
 
-const riverCache = { key: "", river: null as River | null };
-export function riverFor(s: PubState) {
-  const key = `${s.canoe?.seed}:${s.settings.canoeSeconds}`;
-  if (riverCache.key !== key && s.canoe) {
-    riverCache.key = key;
-    riverCache.river = new River(s.canoe.seed, s.settings.canoeSeconds);
-  }
-  return riverCache.river;
-}
+// ════════════════════ Game 3: the Drunk as Nails arena ════════════════════
 
-// ════════════════════ Game 3: the drinking table ════════════════════
-
-/** The drinks wheel as an SVG (spin it by rotating .wheel-disc). */
-export function wheelSvg() {
-  let a = 0;
-  const R = 100;
-  const parts = SLICES.map((sl) => {
-    const a0 = a * 2 * Math.PI, a1 = (a + sl.size) * 2 * Math.PI;
-    a += sl.size;
-    const p = (t: number) => `${(Math.sin(t) * R).toFixed(2)},${(-Math.cos(t) * R).toFixed(2)}`;
-    const mid = ((a - sl.size / 2) * 360).toFixed(1);
-    const fs = sl.size < 0.06 ? 13 : sl.size < 0.1 ? 17 : 22;
-    return `<path d="M0,0 L${p(a0)} A${R},${R} 0 ${sl.size > 0.5 ? 1 : 0} 1 ${p(a1)} Z" fill="${sl.color}" stroke="#2b1a10" stroke-width="1.5"/>
-      <g transform="rotate(${mid})"><text y="-${R * 0.72}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle">${sl.emoji}</text>
-      <text y="-${R * 0.47}" font-size="${sl.size < 0.06 ? 9 : 11}" text-anchor="middle" fill="#fff" font-weight="700" font-family="Arial">+${sl.drinks}</text></g>`;
-  }).join("");
-  return `<svg class="wheel" viewBox="-112 -118 224 230">
-    <g class="wheel-disc">${parts}<circle r="${R}" fill="none" stroke="#d9ae3c" stroke-width="6"/><circle r="14" fill="#d9ae3c" stroke="#2b1a10" stroke-width="2"/></g>
-    <path d="M-11 -116 L11 -116 L0 -94 Z" fill="#fff" stroke="#2b1a10" stroke-width="2"/></svg>`;
-}
-
-/** The wheel's turn right now, for drawing. */
-export function wheelNow(d: { spin: { startAt: number; w0: number; a0: number; ph: number }; last?: { angle: number } }) {
-  const now = serverNow();
-  if (now < d.spin.startAt) return d.last?.angle ?? wheelAngle(d.spin, 0);
-  return wheelAngle(d.spin, now - d.spin.startAt);
-}
+/** How long a mouth stays open after a drink goes in (ms). */
+const GULP_MS = 650;
+/** The chin that drops (South Park style), as shares of each crew picture: half its width, and its top and bottom. */
+const CHIN = { hw: 0.062, top: 0.0, bottom: 0.055 };
 
 export function drunkLevel(total: number, limit: number) {
   return Math.max(0, Math.min(1, total / Math.max(1, limit)));
 }
 
-export { nailPath, nailLength, ToeScene, BeachScene, drinkerSvg, crewOf, crewImg, crewHead } from "./scenes.ts";
-import { drinkerSvg } from "./scenes.ts";
+/**
+ * Draw a painted crew pirate standing with feet at (x, y), `hgt` px tall. `open` (0..1) drops the
+ * chin to open the mouth; `lvl` (0..1) turns them green and wobbly; `sick` shows them throwing up.
+ */
+export function drawPirate(ctx: CanvasRenderingContext2D, pk: string, x: number, y: number, hgt: number, opts: { open?: number; lvl?: number; sick?: boolean; t: number; glow?: string }) {
+  const crew = crewOf(pk);
+  const im = img(crewImg(pk));
+  const wd = hgt * CREW_ASPECT[crew - 1];
+  const lvl = opts.lvl ?? 0;
+  ctx.save();
+  ctx.translate(x, y);
+  // the more they drink, the more they sway
+  ctx.rotate(Math.sin(opts.t / (700 - lvl * 350) + crew) * (0.02 + lvl * 0.16) + (opts.sick ? Math.sin(opts.t / 90) * 0.08 : 0));
+  if (opts.glow) {
+    ctx.fillStyle = opts.glow;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, wd * 0.6, hgt * 0.05, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (ready(im)) {
+    const left = -wd / 2, top = -hgt;
+    ctx.filter = lvl > 0.02 ? `sepia(${(lvl * 0.55).toFixed(2)}) hue-rotate(${(lvl * 55).toFixed(0)}deg) saturate(${(1 + lvl * 0.8).toFixed(2)})` : "none";
+    ctx.drawImage(im, left, top, wd, hgt);
+    const [mx, my] = CREW_MOUTH[crew - 1];
+    const open = Math.max(0, Math.min(1, opts.open ?? 0));
+    if (open > 0.01) {
+      // the mouth: a dark hole where the chin was, and the chin itself dropped below it
+      const cx0 = (mx - CHIN.hw) * im.naturalWidth, cw = 2 * CHIN.hw * im.naturalWidth;
+      const cy0 = (my + CHIN.top) * im.naturalHeight, ch = (CHIN.bottom - CHIN.top) * im.naturalHeight;
+      const k = hgt / im.naturalHeight;
+      const drop = open * hgt * 0.024;
+      const x0 = left + cx0 * k, y0 = top + cy0 * k, W0 = cw * k, H0 = ch * k;
+      // the open mouth: a dark rounded gap under the top lip, a row of teeth, a tongue at the bottom
+      ctx.fillStyle = "#2a0508";
+      ctx.beginPath();
+      ctx.roundRect(x0 + W0 * 0.06, y0 - drop * 0.1, W0 * 0.88, drop * 1.35 + 1, Math.min(W0 * 0.3, drop * 0.7));
+      ctx.fill();
+      ctx.fillStyle = "#c2453f";
+      ctx.beginPath();
+      ctx.ellipse(x0 + W0 / 2, y0 + drop * 1.05, W0 * 0.24, Math.max(0.5, drop * 0.35), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f4ecd6";
+      ctx.fillRect(x0 + W0 * 0.22, y0, W0 * 0.56, Math.max(0.5, drop * 0.28));
+      // the chin drops (South Park style)
+      ctx.save();
+      ctx.drawImage(im, cx0, cy0, cw, ch, x0, y0 + drop, W0, H0);
+      ctx.restore();
+    }
+    ctx.filter = "none";
+    if (opts.sick) {
+      const v = img("/art/vomit.webp");
+      if (ready(v)) {
+        const s = hgt * 0.75 * (0.8 + 0.2 * Math.sin(opts.t / 80));
+        // the splash's narrow tip (3.3% across, 63.7% down the picture) on the mouth
+        ctx.drawImage(v, left + mx * wd - s * 0.033, top + my * hgt - s * 0.637, s, s);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** The painted glove-and-toenail (public/art/glove-nail.webp, painted in Sume): its size and where its nail starts and ends. */
+const GN = { w: 737, h: 733, x0: 257, y0: 318, x1: 629.7, y1: 690.7 };
+
+/** The glove holding the toenail, its middle at (x, y) (px), sloping down to the right (dir 1) or left (-1). */
+export function drawGloveNail(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, unit: number, opts: { me?: boolean; label?: string; color?: string } = {}) {
+  const im = img("/art/glove-nail.webp");
+  const h = (NAIL_LEN / 2) * Math.SQRT1_2 * unit;
+  // the painting's nail runs from GN.x0,y0 (at the glove) to GN.x1,y1, sloping down to the right; that's NAIL_LEN long
+  const k = (NAIL_LEN * unit) / Math.hypot(GN.x1 - GN.x0, GN.y1 - GN.y0);
+  ctx.save();
+  ctx.translate(x - dir * h, y - h);
+  ctx.scale(dir, 1);
+  if (opts.me) {
+    ctx.shadowColor = "#ffd23f";
+    ctx.shadowBlur = unit * 3;
+  }
+  if (ready(im)) ctx.drawImage(im, -GN.x0 * k, -GN.y0 * k, GN.w * k, GN.h * k);
+  ctx.restore();
+  if (opts.label) {
+    ctx.save();
+    ctx.font = `900 ${Math.max(11, unit * 3)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const lx = x - dir * h * 1.3, ly = y - h * 1.55;
+    const tw = ctx.measureText(opts.label).width + unit * 2;
+    ctx.fillStyle = opts.me ? "#ffd23f" : "rgba(6,23,38,.85)";
+    ctx.fillRect(lx - tw / 2, ly - unit * 3.6, tw, unit * 3.8);
+    ctx.fillStyle = opts.me ? "#111" : (opts.color ?? "#fff");
+    ctx.fillText(opts.label, lx, ly);
+    ctx.restore();
+  }
+}
+
+export interface ArenaDraw {
+  arena: Arena;
+  drinkers: Record<string, { total: number; last?: { at: number; k: number }; puked?: number }>;
+  simAt: number;
+  limit: number;
+  practice: boolean;
+  sick?: string;
+  /** The player watching (their pirate and nail are marked). */
+  me?: string;
+  /** My own slider, so my nail moves the instant I move it. */
+  myNail?: number;
+  names?: (pk: string) => string;
+  colors?: string[];
+}
+
+/** The whole arena, fitted into w×h: the tavern, the walls, the pirates, the nails, the drinks. */
+export function drawArena(ctx: CanvasRenderingContext2D, w: number, h: number, o: ArenaDraw) {
+  const now = serverNow();
+  const t = performance.now();
+  const band = 13; // room for names and meters under the floor
+  const u = Math.min(w / (AW + 4), h / (AH + band + 2));
+  const ox = (w - AW * u) / 2, oy = Math.max(u, (h - (AH + band) * u) / 2);
+  const X = (x: number) => ox + x * u, Y = (y: number) => oy + y * u;
+  const bg = img("/art/tavern.webp");
+  ctx.fillStyle = "#1a0f08";
+  ctx.fillRect(0, 0, w, h);
+  if (ready(bg)) {
+    const k = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(bg, (w - bg.naturalWidth * k) / 2, (h - bg.naturalHeight * k) / 2, bg.naturalWidth * k, bg.naturalHeight * k);
+    ctx.globalAlpha = 1;
+  }
+  // the play area, a little darker, with wooden walls either side
+  ctx.fillStyle = "rgba(10, 5, 2, .35)";
+  ctx.fillRect(X(0), Y(0), AW * u, AH * u);
+  for (const wx of [0, AW]) {
+    const g = ctx.createLinearGradient(X(wx) - u * 2, 0, X(wx) + u * 2, 0);
+    g.addColorStop(0, "#4a2c14");
+    g.addColorStop(0.5, "#8a5a2e");
+    g.addColorStop(1, "#4a2c14");
+    ctx.fillStyle = g;
+    ctx.fillRect(X(wx) - u * 2, Y(-2), u * 4, (AH + 2) * u);
+  }
+  // the rail the nails ride along
+  ctx.strokeStyle = "rgba(255, 220, 150, .25)";
+  ctx.setLineDash([u * 2, u * 2]);
+  ctx.lineWidth = u * 0.4;
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(NAIL_Y));
+  ctx.lineTo(X(AW), Y(NAIL_Y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const a = o.arena;
+  const n = a.pirates.length;
+  const mouths = a.pirates.map((pk, i) => mouthOf(pk, i, n));
+  const nailXs = a.nails.map((x, i) => (o.myNail !== undefined && a.pirates[i] === o.me ? o.myNail : x));
+  const segs = nailXs.map((x, i) => nailEnds(x, mouths[i].x));
+  // the pirates
+  a.pirates.forEach((pk, i) => {
+    const dr = o.drinkers[pk];
+    const gulp = dr?.last ? (now - dr.last.at) / GULP_MS : 9;
+    const open = gulp >= 0 && gulp < 1 ? Math.sin(Math.min(1, gulp * 1.6) * Math.PI * 0.5) * (gulp < 0.7 ? 1 : (1 - gulp) / 0.3) : 0;
+    const sick = o.sick === pk || (!!dr?.puked && now - dr.puked < 2500);
+    drawPirate(ctx, pk, X(pirateX(i, n)), Y(AH), PIRATE_H * u, { open, lvl: drunkLevel(dr?.total ?? 0, o.limit), sick, t, glow: pk === o.me ? "rgba(255,210,63,.55)" : undefined });
+    // name and drinks under the floor
+    const cx = X(pirateX(i, n));
+    const bw = Math.min((AW / n) * u * 0.9, u * 30);
+    ctx.font = `900 ${Math.max(11, u * 3.4)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = pk === o.me ? "#ffd23f" : (o.colors?.[i] ?? "#fff");
+    const name = pk === o.me ? "YOU" : (o.names?.(pk) ?? "");
+    ctx.fillText(fitText(ctx, name, bw), cx, Y(AH) + u * 1.2);
+    const my = Y(AH) + u * 5.6, mh = u * 4.2;
+    ctx.fillStyle = "#0b1f33";
+    ctx.fillRect(cx - bw / 2, my, bw, mh);
+    const lvl = drunkLevel(dr?.total ?? 0, o.limit);
+    const grad = ctx.createLinearGradient(cx - bw / 2, 0, cx + bw / 2, 0);
+    grad.addColorStop(0, "#d9a43c");
+    grad.addColorStop(0.6, "#8bc34a");
+    grad.addColorStop(1, "#3fae3f");
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - bw / 2, my, bw * lvl, mh);
+    ctx.strokeStyle = "#d9ae3c";
+    ctx.lineWidth = Math.max(1, u * 0.4);
+    ctx.strokeRect(cx - bw / 2, my, bw, mh);
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 ${Math.max(10, u * 3)}px Arial, sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${dr?.total ?? 0} / ${o.limit}`, cx, my + mh / 2);
+  });
+  // the drinks (moved on a little from the last update, so they fall smoothly)
+  const ahead = Math.min(0.15, Math.max(0, (now - o.simAt) / 1000));
+  const g = feel(o.practice, n).g;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `${DRINK_R * 2.3 * u}px serif`;
+  for (const d0 of a.drinks) {
+    const d = { ...d0 };
+    if (ahead > 0) moveDrink(d, ahead, g, segs);
+    ctx.save();
+    ctx.translate(X(d.x), Y(d.y));
+    ctx.rotate(d.vx * 0.03 + Math.sin(t / 300 + d.id) * 0.2);
+    ctx.fillText(DRINKS[d.k].emoji, 0, 0);
+    ctx.restore();
+  }
+  // the toenails in their gloves (mine last, on top)
+  const order = a.pirates.map((_, i) => i).sort((i, j) => (a.pirates[i] === o.me ? 1 : 0) - (a.pirates[j] === o.me ? 1 : 0));
+  for (const i of order) {
+    const pk = a.pirates[i];
+    const me = pk === o.me;
+    drawGloveNail(ctx, X(nailXs[i]), Y(NAIL_Y), segs[i].dir, u, { me, label: n > 1 ? (me ? "YOU" : (o.names?.(pk) ?? "")) : undefined, color: o.colors?.[i] });
+  }
+  return { u, ox, oy };
+}
+
+function fitText(ctx: CanvasRenderingContext2D, s: string, w: number) {
+  if (ctx.measureText(s).width <= w) return s;
+  while (s.length > 1 && ctx.measureText(s + "…").width > w) s = s.slice(0, -1);
+  return s + "…";
+}
+
+export { nailPath, nailLength, ToeScene, BeachScene, drinkerSvg, crewImg, crewHead } from "./scenes.ts";
+import { drinkerSvg, crewImg } from "./scenes.ts";
 
 /** The champion's screen: their own pirate, green and throwing up, with the toenail pirate behind. */
 export function championScene(pk: string, inner: string) {

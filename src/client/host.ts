@@ -1,6 +1,7 @@
 // The host console: one big button walks the show along; the rest is for fixing things.
 
 import { STAGE_TITLE, type PubState } from "../shared/types.ts";
+import { totalOf } from "../shared/scoring.ts";
 import { Conn, loadConfig } from "./net.ts";
 import { $, clockText, esc, fmt, secondsLeft, toast } from "./ui.ts";
 
@@ -57,13 +58,15 @@ token ? void unlock() : locked();
 const conn = new Conn(cfg, (s) => render(s));
 
 function nextLabel(s: PubState) {
-  if (s.stage === "lobby") return quizSet ? "▶ Start the show: Warm-up question" : "▶ Start the show: Pirate's Toes teams";
-  if (s.stage === "warmup" && s.phase === "over") return "▶ Next: Pirate's Toes teams";
+  if (s.stage === "lobby") return quizSet ? "▶ Start the show: Warm-up question" : "▶ Start the show: Grow Ho Ho teams";
+  if (s.stage === "warmup" && s.phase === "over") return "▶ Next: Grow Ho Ho teams";
   if (s.stage === "done") return "Show over";
-  if (s.phase === "intro") return `▶ GO! Start ${STAGE_TITLE[s.stage]}`;
+  if (s.phase === "hold") return `▶ Start the ${STAGE_TITLE[s.stage]} PRACTICE`;
+  if (s.phase === "practice") return "■ End the practice";
+  if (s.phase === "intro") return `▶ GO! Start ${s.stage === "drunk" ? "the FINAL round" : STAGE_TITLE[s.stage]}`;
   if (s.phase === "play") return "■ End this game now";
   if (s.stage === "drunk") return "▶ Crown the champion";
-  return s.stage === "toenail" ? "▶ Next: Toe Boats teams" : "▶ Next: Grog Hut";
+  return s.stage === "toenail" ? "▶ Next: Toe Boats crews" : "▶ Next: Drunk as Nails (the final 5)";
 }
 
 let settingsFilled = false;
@@ -75,15 +78,15 @@ function render(s: PubState) {
   // in the lobby: say how many have joined, and that the teams need two
   ($("#next") as HTMLButtonElement).textContent = s.stage === "lobby" && alive < (quizSet ? 1 : 2) ? `Waiting for pirates to join (${alive} so far, need ${quizSet ? 1 : 2})` : nextLabel(s);
   ($("#next") as HTMLButtonElement).disabled = s.stage === "done";
-  $("#end").hidden = s.phase !== "play";
-  $("#plus").hidden = s.phase !== "play";
-  $("#where").innerHTML = `${s.settings.knockouts === false ? `<span class="warn">PRACTICE MODE (nobody is knocked out)</span><br>` : ""}<b>${esc(STAGE_TITLE[s.stage])}</b> · ${s.stage === "lobby" ? "lobby" : s.phase}${s.phase === "play" ? ` · ⏱ ${clockText(secondsLeft(s))}` : ""} · ${alive} still in`;
+  $("#end").hidden = s.phase !== "play" && s.phase !== "practice";
+  $("#plus").hidden = s.phase !== "play" && s.phase !== "practice";
+  $("#where").innerHTML = `${s.settings.knockouts === false ? `<span class="warn">PRACTICE MODE (nobody is knocked out)</span><br>` : ""}<b>${esc(STAGE_TITLE[s.stage])}</b> · ${s.stage === "lobby" ? "lobby" : s.phase}${s.phase === "play" || s.phase === "practice" ? ` · ⏱ ${clockText(secondsLeft(s))}` : ""} · ${alive} still in`;
   const pks = Object.keys(s.players);
   $("#count").textContent = `(${pks.length})`;
   $("#players").innerHTML = pks
     .map((pk) => {
       const p = s.players[pk];
-      return `<div class="hp${p.out ? " out" : ""}"><img class="face" src="${esc(p.picture ?? "")}" alt=""><span>${esc(p.name)}${p.bot ? " 🤖" : ""}${p.npub ? " 🟣" : ""}</span><small>${p.out ? `out (${esc(p.out)})` : "in"}</small><button class="link" data-rm="${pk}">remove</button></div>`;
+      return `<div class="hp${p.out ? " out" : ""}"><img class="face" src="${esc(p.picture ?? "")}" alt=""><span>${esc(p.name)}${p.bot ? " 🤖" : ""}${p.npub ? " 🟣" : ""}</span><small>${p.out ? `out (${esc(p.out)})` : "in"}${s.scores[pk] ? ` · ${totalOf(s.scores[pk])} pts` : ""}</small><button class="link" data-rm="${pk}">remove</button></div>`;
     })
     .join("");
   if (!settingsFilled) {
@@ -139,7 +142,7 @@ async function refreshSecrets() {
     const w = j.wallet;
     $("#wallet").innerHTML = w.connected ? `✅ Connected${w.alias ? ` (${esc(w.alias)})` : ""}${w.balance != null ? ` · balance ${fmt(w.balance)} sats` : ""}. The champion is paid automatically.` : `<span class="warn">No game wallet.</span> The champion's Lightning address will show here and you pay by hand.`;
     quizSet = !!j.quiz?.question;
-    $("#quiz-now").textContent = j.quiz ? `Saved: “${j.quiz.question}” → ${j.quiz.answer}` : "No warm-up question: the show starts with Pirate's Toes.";
+    $("#quiz-now").textContent = j.quiz ? `Saved: “${j.quiz.question}” → ${j.quiz.answer}` : "No warm-up question: the show starts with Grow Ho Ho.";
     if (!quizFilled && j.quiz) {
       quizFilled = true;
       ($("#quiz-q") as HTMLInputElement).value = j.quiz.question;

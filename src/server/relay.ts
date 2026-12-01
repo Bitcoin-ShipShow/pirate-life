@@ -13,7 +13,7 @@ import { KIND } from "../shared/types.ts";
 const MAX_EVENT_BYTES = 16 * 1024;
 const ACTIONS_PER_SECOND = 14; // per connection: steering sends ~10 updates a second while the slider moves
 const BURST = 20;
-const ACTION_KINDS = new Set<number>([KIND.join, KIND.link, KIND.word, KIND.steer, KIND.stop, KIND.double, KIND.prize, KIND.answer]);
+const ACTION_KINDS = new Set<number>([KIND.join, KIND.link, KIND.word, KIND.steer, KIND.prize, KIND.answer]);
 
 export type ActionHandler = (ev: Event) => Promise<{ ok: boolean; message: string }> | { ok: boolean; message: string };
 

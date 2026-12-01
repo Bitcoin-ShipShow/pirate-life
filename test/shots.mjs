@@ -1,11 +1,12 @@
 // Walks a whole show against a running server and saves screenshots of the board and two phones.
-//   BASE=http://localhost:8091 HOST_TOKEN=… CHROME=…/chrome node test/shots.mjs
+//   BASE=http://localhost:8092 HOST_TOKEN=… CHROME=…/chrome node test/shots.mjs
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 
-const BASE = process.env.BASE ?? "http://localhost:8091";
+const BASE = process.env.BASE ?? "http://localhost:8092";
 const TOKEN = process.env.HOST_TOKEN;
 const OUT = process.env.OUT ?? "test-results/shots";
+const BOTS = Number(process.env.BOTS ?? 9);
 mkdirSync(OUT, { recursive: true });
 const host = (path, body = {}) => fetch(`${BASE}/api/host/${path}`, { method: "POST", headers: { "Content-Type": "application/json", "x-host-token": TOKEN }, body: JSON.stringify(body) }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: ${(await r.json()).error}`))));
 const state = () => fetch(`${BASE}/api/state`).then((r) => r.json()).then((j) => JSON.parse(j.event.content));
@@ -21,7 +22,7 @@ for (const p of [board, ...phones]) p.on("pageerror", (e) => errors.push(String(
 await host("reset").catch(() => {});
 await host("bots/clear");
 await host("players/clear");
-await host("settings", { countdownSeconds: 1, toenailSeconds: 20, canoeSeconds: 20, drunkLimit: 40 });
+await host("settings", { countdownSeconds: 1, toenailSeconds: 15, canoeSeconds: 40, canoePracticeSeconds: 15, drunkLimit: 30, drunkPracticeSeconds: 12, knockouts: true });
 await board.goto(`${BASE}/board`);
 for (const [i, p] of phones.entries()) {
   await p.goto(`${BASE}/play?seat=${i + 1}`);
@@ -29,21 +30,30 @@ for (const [i, p] of phones.entries()) {
   await p.fill("#name", `Phone ${i + 1}`);
   await p.click("#join-form .si-gold");
 }
-await host("bots/add", { count: 8 });
-await wait(800);
+await host("bots/add", { count: BOTS });
+await wait(1200);
 const shot = async (name) => {
   await board.screenshot({ path: `${OUT}/${name}-board.png` });
   for (const [i, p] of phones.entries()) await p.screenshot({ path: `${OUT}/${name}-phone${i + 1}.png` });
+  console.log("shot", name);
 };
-await shot("1-lobby");
+const until = async (fn, ms = 120_000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (fn(await state())) return;
+    await wait(300);
+  }
+  throw new Error("timed out");
+};
+await shot("01-lobby");
 
-// Game 1
+// Round 1
 await host("next");
-await wait(600);
-await shot("2-toe-intro");
+await wait(700);
+await shot("02-toe-intro");
 await host("next");
 await wait(1500);
-const words = ["transaction", "block", "hash", "node", "lambo", "the", "proof", "network", "merkle", "nonce"];
+const words = ["transaction", "block", "hash", "node", "proof", "network", "merkle", "nonce"];
 for (const w of words) {
   for (const p of phones) {
     if ((await p.evaluate(() => document.body.dataset.screen)) !== "toenail") continue;
@@ -52,57 +62,57 @@ for (const w of words) {
   }
   await wait(450);
 }
-await wait(2500);
-await shot("3-toe-play");
-await host("end");
-await wait(1800);
-await shot("4-toe-snap");
-await wait(2500);
-await shot("5-toe-over");
-
-// Game 2 (jump straight in, so both phones play whatever happened above)
-await host("reset");
-await host("open", { stage: "canoe" });
-await wait(500);
-await shot("6-canoe-intro");
-await host("next");
-for (let k = 0; k < 24; k++) {
-  for (const [i, p] of phones.entries()) {
-    if ((await p.evaluate(() => document.body.dataset.screen)) !== "canoe") continue;
-    await p.evaluate((v) => {
-      const s = document.querySelector("#steer");
-      s.value = String(v);
-      s.dispatchEvent(new Event("input"));
-    }, Math.round(Math.sin(k / 3 + i) * 80));
-  }
-  await wait(250);
-}
-await shot("7-canoe-play");
-await host("end");
-await wait(2200);
-await shot("8-canoe-over");
-
-// Game 3
-await host("reset");
-await host("open", { stage: "drunk" });
-await wait(500);
-await shot("9-drunk-intro");
-await host("next");
-await wait(1600);
-for (let k = 0; k < 6; k++) {
-  for (const p of phones) {
-    const b = p.locator("#stop");
-    if (await b.isEnabled().catch(() => false)) await b.dispatchEvent("pointerdown");
-  }
-  await wait(900);
-}
-await shot("10-drunk-play");
-for (let k = 0; k < 120 && (await state()).phase === "play"; k++) await wait(500);
+await shot("03-toe-play");
+await until((s) => s.phase === "over");
 await wait(1500);
-await shot("11-drunk-over");
+await shot("04-toe-plank");
+await wait(3000);
+await shot("05-toe-shatter");
+await wait(4500);
+await shot("06-toe-boats");
+
+// Round 2
 await host("next");
+await wait(1200);
+await shot("07-canoe-hold");
+await host("next");
+await wait(4000);
+await shot("08-canoe-practice");
+await until((s) => s.phase === "intro");
 await wait(800);
-await shot("12-done");
-console.log("errors:", errors.length ? errors : "none");
-console.log("final:", (await state()).stage, (await state()).champion?.slice(0, 8));
+await shot("09-canoe-intro");
+await host("next");
+await wait(9000);
+for (const p of phones) await p.evaluate(() => { const el = document.querySelector("#steer"); el.value = "40"; el.dispatchEvent(new Event("input")); });
+await wait(6000);
+await shot("10-canoe-race");
+await until((s) => s.phase === "over");
+await wait(1500);
+await shot("11-canoe-finish");
+await wait(3000);
+await shot("12-canoe-pit");
+await wait(4500);
+await shot("13-canoe-smash");
+
+// Round 3
+await host("next");
+await wait(1200);
+await shot("14-drunk-hold");
+await host("next");
+await wait(5000);
+await shot("15-drunk-practice");
+await until((s) => s.phase === "intro");
+await wait(800);
+await shot("16-drunk-intro");
+await host("next");
+await wait(10_000);
+await shot("17-drunk-play");
+await until((s) => s.phase === "over", 200_000);
+await wait(1500);
+await shot("18-drunk-over");
+await host("next");
+await wait(1500);
+await shot("19-done");
+
+console.log(errors.length ? `PAGE ERRORS:\n${errors.join("\n")}` : "no page errors");
 await browser.close();
