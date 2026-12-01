@@ -231,7 +231,11 @@ function rankLine(s: PubState) {
 
 /** The top 10, top 5 marked (as on the audience screen), with me highlighted. */
 function standingsList(s: PubState) {
-  const st = standings(s, alive(s)).slice(0, 10);
+  const all = standings(s, alive(s));
+  const st = all.slice(0, 10);
+  // outside the top 10? your own row goes at the bottom
+  const mine = all.find((x) => x.pk === me);
+  if (mine && mine.rank > 10) st.push(mine);
   return `<div class="pl-lb"><b class="pl-lb-h">STANDINGS</b>${st.map((x) => `<div class="pl-lb-row${x.rank <= FINALISTS ? " in" : ""}${x.pk === me ? " me" : ""}"><span>${x.rank}</span>${face(s, x.pk)}<span class="n">${esc(x.pk === me ? "YOU" : nameOf(s, x.pk))}</span><b>${x.total}</b></div>${x.rank === FINALISTS && st.length > FINALISTS ? `<div class="pl-lb-cut">▲ TOP ${FINALISTS} GET THROUGH ▲</div>` : ""}`).join("")}</div>`;
 }
 
@@ -260,7 +264,7 @@ function resultText(s: PubState) {
     return `<div class="res toe-res"><div class="res-big"><b class="res-head">${won ? "🎉 YOUR TEAM WON!" : "😬 Your team lost"}</b>
       <span>You got <b>${words}</b> word${words === 1 ? "" : "s"} right for <b>${sc.toe ?? 0}</b> points${won ? `,<br>plus <b>${TOE_BONUS}</b> for your team winning.` : "."}</span>
       <span class="res-total">Total: <b>${total}</b>${rank ? `<br>You're <b>#${rank}</b> of ${alive(s).length}` : ""}</span></div>
-      <div class="res-small">Total <b>${total}</b>${rank ? ` · You're <b>#${rank}</b> of ${alive(s).length}` : ""}</div></div>`;
+      <div class="res-small">Total <b>${total}</b>${rank ? ` · You're <b>#${rank}</b> of ${alive(s).length}` : ""}${standingsList(s)}</div></div>`;
   }
   if (r.stage === "canoe") {
     const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
@@ -302,8 +306,10 @@ function audience() {
  *  where the captions are, is never cut off. */
 function fitWatch() {
   const box = $("#watch-box");
-  const room = innerHeight - $("#watch-h").offsetHeight - 40 - brandH() - ($("#watch-wait").offsetHeight + 8);
-  const w = Math.max(200, Math.min(box.parentElement!.clientWidth - 20, room * 1.6));
+  const wide = matchMedia("(min-width: 900px)").matches && !!$("#watch-h .pl-lb");
+  document.body.classList.toggle("watch-wide", wide);
+  const room = innerHeight - (wide ? 0 : $("#watch-h").offsetHeight) - 40 - brandH() - ($("#watch-wait").offsetHeight + 8);
+  const w = Math.max(200, Math.min(box.parentElement!.clientWidth - (wide ? $("#watch-h").offsetWidth + 50 : 20), room * 1.6));
   box.style.width = `${Math.floor(w)}px`;
 }
 addEventListener("resize", () => document.body.dataset.screen === "watch" && fitWatch());

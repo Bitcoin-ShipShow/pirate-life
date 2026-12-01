@@ -695,3 +695,12 @@ body.toe-stats-big .toe-res .res-big { position: fixed; z-index: 50; inset: calc
 /* warm-up board: normal-size logo, and the panel sits below the title */
 body[data-stage="warmup"] .bd-brand { font-size: 46px; } body[data-stage="warmup"] .bd-brand img { height: 92px; }
 body[data-stage="warmup"] .bd-panel.see { padding-top: 130px; }
+.res-small .pl-lb { text-align: left; margin: 6px 0 0; }
+.watch-h .pl-lb-row { font-size: 15px; }
+/* wide screens after round 1: standings on the left, the picture and the wait notice on the right */
+body.watch-wide .pl-watch { display: grid; grid-template-columns: 420px 1fr; grid-template-rows: auto auto 1fr; gap: 10px 20px; align-content: start; }
+body.watch-wide .watch-h { grid-row: 1 / 4; align-self: start; }
+body.watch-wide .watch-box { grid-column: 2; }
+body.watch-wide #watch-wait { grid-column: 2; }
+body.watch-wide .watch-h .pl-lb-row { font-size: 18px; } body.watch-wide .watch-h .pl-lb-row .face { width: 28px; height: 28px; }
+body.watch-wide .watch-box { max-width: 100%; justify-self: center; }
