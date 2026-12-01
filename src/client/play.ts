@@ -268,6 +268,7 @@ function holdText(s: PubState) {
   }
   return `<div class="card"><p class="pl-next">You made the final ${FINALISTS}!</p><h1>Drunk as Nails</h1>
     <div class="final5"><b>FINAL ${FINALISTS}</b><span>SCORES RESET</span><span class="every">EVERY PIRATE FOR THEMSELVES</span></div>
+    <div class="boat-how"><b>HOW TO PLAY</b><span>🍺 Bump drinks to your pirate with your toenail.</span><span>🎚️ Move the toenail with the slider.</span><span>🤮 First pirate to puke is the Grand Shipshow Champion!</span></div>
     <p class="pl-howto">First, a practice round with just your own pirate.</p>
     ${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND")}</div>`;
 }
@@ -588,7 +589,7 @@ function drunk(s: PubState) {
     nailIn.value = "0";
   }
   document.body.classList.toggle("practice", d.practice);
-  $("#drunk-howto").hidden = !d.practice;
+  $("#drunk-howto").hidden = true; // (the instructions come before the practice, on the waiting screen)
   $("#drunk-chip").textContent = d.practice ? "PRACTICE · just your pirate" : "EVERY PIRATE FOR THEMSELVES";
   if (!arenaCan) {
     arenaCan = autoCanvas($("#arena-box"));

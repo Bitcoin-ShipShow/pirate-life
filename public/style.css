@@ -745,3 +745,5 @@ body.watch-wide .watch-box { aspect-ratio: 16 / 10; }
 }
 .pl-watch .watch-box.show-view { height: auto; }
 .aud-line b { color: #ffd23f; }
+/* phones: the final's arena gets the spare height, so the arrow over your pirate fits */
+@media (max-width: 899px) { .pl-drunk .pl-arena { aspect-ratio: 204 / 150; } }

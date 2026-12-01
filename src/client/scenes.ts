@@ -746,11 +746,17 @@ export class BeachScene {
     this.captions = { all: opts.captionAll ?? "", me: opts.captionMe ?? "" };
   }
   private captions = { all: "", me: "" };
+  private aspect() {
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    return w && h ? w / h : 16 / 9;
+  }
 
   private cam(cx: number, cy: number, w: number) {
     w = Math.min(1600, w);
     const h = (w * 9) / 16;
-    cx = Math.max(w / 2, Math.min(1600 - w / 2, cx));
+    // on a narrow picture only the middle shows: keep that part inside the painting
+    const vis = Math.min(w, h * this.aspect());
+    cx = Math.max(vis / 2, Math.min(1600 - vis / 2, cx));
     cy = Math.max(h / 2, Math.min(900 - h / 2, cy));
     this.svg.setAttribute("viewBox", `${(cx - w / 2).toFixed(1)} ${(cy - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
   }
@@ -816,7 +822,8 @@ export class BeachScene {
     // ── the camera
     const done = 300 + this.finals.length * SMASH_GAP + SAIL_MS + 800;
     const me = this.finals.find((f) => f.seed === this.film.focus);
-    if (all < this.film.pit) this.cam(1180, 640, 1150);
+    // the pit and the crowd behind it (about 640 wide) must fit even a narrow phone picture
+    if (all < this.film.pit) this.cam(1300, 620, Math.max(1150, (660 * 16) / (9 * this.aspect())));
     else {
       const u = ease(clamp((e - done) / 1400));
       let to = { x: 820, y: 640, w: 1250 };

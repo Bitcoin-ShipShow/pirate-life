@@ -110,7 +110,6 @@ function render(s: PubState) {
     if (s.phase === "play" || (s.phase === "over" && serverNow() < s.deadline + BEACH_AFTER)) set("#bd-lb", leaderboard(s, s.phase === "over" ? "FINAL STANDINGS" : "LIVE STANDINGS"));
   }
   if (s.stage === "drunk") {
-    if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🍺 Bump drinks to your pirate with the toenail</span><span>🎚️ Move the toenail with the slider</span><span>🤮 First to puke is the Grand Shipshow Champion!</span>`);
 
   }
   if (s.phase === "over" && s.result) {
@@ -159,7 +158,7 @@ function waiting(s: PubState) {
       <div class="plank-warn big"><b>ONLY THE TOP ${FINALISTS} GET THROUGH</b><span>by total points · everyone else goes in the alligator pit</span></div>
       ${waitSign("WAIT FOR THE HOST TO START THE RACE")}`;
   }
-  if (s.phase === "hold") return `<h1 class="huge">Drunk as Nails</h1><div class="final5 big"><b>FINAL ${FINALISTS}</b><span>SCORES RESET</span><span class="every">EVERY PIRATE FOR THEMSELVES</span></div>${who(s, Object.keys(s.drunk!.drinkers))}${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND")}`;
+  if (s.phase === "hold") return `<h1 class="huge">Drunk as Nails</h1><div class="final5 big"><b>FINAL ${FINALISTS}</b><span>SCORES RESET</span><span class="every">EVERY PIRATE FOR THEMSELVES</span></div><div class="boat-how big"><span>🍺 Bump drinks to your pirate with your toenail</span><span>🎚️ Move the toenail with the slider</span><span>🤮 First to puke wins!</span></div>${who(s, Object.keys(s.drunk!.drinkers))}${waitSign("WAIT FOR THE HOST TO START THE PRACTICE ROUND")}`;
   return `<p class="pl-next">The final round</p><h1 class="huge">Drunk as Nails</h1><div class="every big">EVERY PIRATE FOR THEMSELVES</div>
     <p class="bd-sub">Scores reset. <b>First pirate to puke is the Grand Shipshow Champion!</b></p>${waitSign("WAIT FOR THE HOST TO START THE FINAL ROUND")}`;
 }

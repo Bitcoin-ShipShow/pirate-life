@@ -62,11 +62,13 @@ export function nailX(v: number) {
 }
 
 /** The nail's two ends. It slopes down towards its own pirate's mouth: (x1,y1) high end, (x2,y2) low end. */
-export function nailEnds(x: number, mouthX: number) {
+export function nailEnds(x: number, mouthX: number, mouthY = H - PIRATE_H * 0.86) {
   const dir = x <= mouthX ? 1 : -1; // 1: low end on the right
   const h = (NAIL_LEN / 2) * Math.SQRT1_2;
-  return { x1: x - dir * h, y1: NAIL_Y - h, x2: x + dir * h, y2: NAIL_Y + h, dir };
+  return { x1: x - dir * h, y1: NAIL_Y - h, x2: x + dir * h, y2: NAIL_Y + h, dir, mx: mouthX, my: mouthY };
 }
+/** How strongly a toenail flings a drink towards its own pirate's mouth (0 = plain bounce, 1 = straight in). */
+const FLING = 0.8;
 
 /**
  * Move every drink on by dt seconds. New drinks fall in at random (using `r`). Returns the drinks
@@ -81,7 +83,7 @@ export function stepArena(a: Arena & { nextId?: number }, dt: number, f: ArenaFe
     a.drinks.push({ id: a.nextId, k, x: DRINK_R + r() * (W - 2 * DRINK_R), y: -DRINK_R, vx: (r() * 2 - 1) * 6, vy: 0 });
   }
   const mouths = a.pirates.map((pk, i) => mouthOf(pk, i, n));
-  const nails = a.nails.map((x, i) => nailEnds(x, mouths[i].x));
+  const nails = a.nails.map((x, i) => nailEnds(x, mouths[i].x, mouths[i].y));
   const caught: { who: number; k: number }[] = [];
   a.drinks = a.drinks.filter((d) => {
     moveDrink(d, dt, f.g, nails);
@@ -97,7 +99,7 @@ export function stepArena(a: Arena & { nextId?: number }, dt: number, f: ArenaFe
 }
 
 /** One drink: fall, bounce off the walls and the nails. (Pages use this to smooth between updates.) */
-export function moveDrink(d: Drink, dt: number, g: number, nails: { x1: number; y1: number; x2: number; y2: number }[]) {
+export function moveDrink(d: Drink, dt: number, g: number, nails: { x1: number; y1: number; x2: number; y2: number; mx?: number; my?: number }[]) {
   // once a drink has bounced off a toenail, it only bounces off that toenail (no juggling in mid-air)
   d.vy += g * dt;
   d.x += d.vx * dt;
@@ -123,6 +125,14 @@ export function moveDrink(d: Drink, dt: number, g: number, nails: { x1: number; 
     if (vn < 0) {
       d.vx -= (1 + NAIL_BOUNCE) * vn * nx;
       d.vy -= (1 + NAIL_BOUNCE) * vn * ny;
+      // the toenail flings it sideways towards its own pirate, hard enough to cross the room
+      if (s.mx !== undefined && s.my !== undefined && s.my > d.y) {
+        const vy = Math.min(d.vy, 4);
+        const t = (-vy + Math.sqrt(vy * vy + 2 * g * (s.my - d.y))) / g;
+        const need = Math.max(-140, Math.min(140, (s.mx - d.x) / Math.max(0.15, t)));
+        d.vx = FLING * need + (1 - FLING) * d.vx;
+        d.vy = vy;
+      }
     }
   }
 }

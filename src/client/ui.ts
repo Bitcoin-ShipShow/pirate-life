@@ -607,14 +607,58 @@ export function drawArena(ctx: CanvasRenderingContext2D, w: number, h: number, o
   const n = a.pirates.length;
   const mouths = a.pirates.map((pk, i) => mouthOf(pk, i, n));
   const nailXs = a.nails.map((x, i) => (o.myNail !== undefined && a.pirates[i] === o.me ? o.myNail : x));
-  const segs = nailXs.map((x, i) => nailEnds(x, mouths[i].x));
-  // the pirates
-  a.pirates.forEach((pk, i) => {
+  const segs = nailXs.map((x, i) => nailEnds(x, mouths[i].x, mouths[i].y));
+  // the pirates (yours last, so it's on top of its neighbours)
+  const pOrder = a.pirates.map((_, i) => i).sort((i, j) => (a.pirates[i] === o.me ? 1 : 0) - (a.pirates[j] === o.me ? 1 : 0));
+  pOrder.forEach((i) => {
+    const pk = a.pirates[i];
     const dr = o.drinkers[pk];
     const gulp = dr?.last ? (now - dr.last.at) / GULP_MS : 9;
     const open = gulp >= 0 && gulp < 1 ? Math.sin(Math.min(1, gulp * 1.6) * Math.PI * 0.5) * (gulp < 0.7 ? 1 : (1 - gulp) / 0.3) : 0;
     const sick = o.sick === pk || (!!dr?.puked && now - dr.puked < 2500);
-    drawPirate(ctx, pk, X(pirateX(i, n)), Y(AH), PIRATE_H * u, { open, lvl: drunkLevel(dr?.total ?? 0, o.limit), sick, t, glow: pk === o.me ? "rgba(255,210,63,.55)" : undefined });
+    const mine = pk === o.me && n > 1;
+    // (on a small screen everything is tiny, so your pirate grows more and the arrow has a minimum size)
+    const big = u < 4 ? 1.55 : 1.3;
+    const A = Math.max(u, 5);
+    if (mine) {
+      // your own pirate: drawn bigger (grown about the mouth, so drinks still go in the same place), lit up, with an arrow
+      const m = mouths[i];
+      ctx.save();
+      ctx.translate(X(m.x), Y(m.y));
+      ctx.scale(big, big);
+      ctx.translate(-X(m.x), -Y(m.y));
+      const spot = ctx.createRadialGradient(X(m.x), Y(m.y), 0, X(m.x), Y(m.y), PIRATE_H * u * 0.7);
+      spot.addColorStop(0, "rgba(255,220,100,.45)");
+      spot.addColorStop(1, "rgba(255,220,100,0)");
+      ctx.fillStyle = spot;
+      ctx.fillRect(X(m.x) - PIRATE_H * u, Y(m.y) - PIRATE_H * u, PIRATE_H * u * 2, PIRATE_H * u * 2);
+      drawPirate(ctx, pk, X(pirateX(i, n)), Y(AH), PIRATE_H * u, { open, lvl: drunkLevel(dr?.total ?? 0, o.limit), sick, t, glow: "rgba(255,210,63,.7)" });
+      ctx.restore();
+      const top = Y(m.y - (m.y - (AH - PIRATE_H)) * big) - A * 1.5 - Math.abs(Math.sin(t / 250)) * A * 2.5;
+      const ax = X(m.x);
+      ctx.save();
+      ctx.fillStyle = "#ffd23f";
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = Math.max(2, A * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(ax, top);
+      ctx.lineTo(ax - A * 4, top - A * 4.5);
+      ctx.lineTo(ax - A * 1.6, top - A * 4.5);
+      ctx.lineTo(ax - A * 1.6, top - A * 9);
+      ctx.lineTo(ax + A * 1.6, top - A * 9);
+      ctx.lineTo(ax + A * 1.6, top - A * 4.5);
+      ctx.lineTo(ax + A * 4, top - A * 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 ${A * 4}px "Arial Black", Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.lineWidth = Math.max(3, A * 0.8);
+      ctx.strokeText("YOU", ax, top - A * 9.5);
+      ctx.fillText("YOU", ax, top - A * 9.5);
+      ctx.restore();
+    } else drawPirate(ctx, pk, X(pirateX(i, n)), Y(AH), PIRATE_H * u, { open, lvl: drunkLevel(dr?.total ?? 0, o.limit), sick, t, glow: pk === o.me ? "rgba(255,210,63,.55)" : undefined });
     // name and drinks under the floor
     const cx = X(pirateX(i, n));
     const bw = Math.min((AW / n) * u * 0.9, u * 30);
