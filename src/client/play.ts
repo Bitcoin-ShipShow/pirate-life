@@ -309,7 +309,9 @@ function fitWatch() {
   const wide = matchMedia("(min-width: 900px)").matches && !!$("#watch-h .pl-lb");
   document.body.classList.toggle("watch-wide", wide);
   const room = innerHeight - (wide ? 0 : $("#watch-h").offsetHeight) - 40 - brandH() - ($("#watch-wait").offsetHeight + 8);
-  const w = Math.max(200, Math.min(box.parentElement!.clientWidth - (wide ? $("#watch-h").offsetWidth + 50 : 20), room * 1.6));
+  // (on phones the picture always takes the full width: the page may scroll a little)
+  const full = box.parentElement!.clientWidth - (wide ? $("#watch-h").offsetWidth + 50 : 20);
+  const w = Math.max(200, wide ? Math.min(full, room * 1.6) : full);
   box.style.width = `${Math.floor(w)}px`;
 }
 addEventListener("resize", () => document.body.dataset.screen === "watch" && fitWatch());

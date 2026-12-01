@@ -704,3 +704,14 @@ body.watch-wide .watch-box { grid-column: 2; }
 body.watch-wide #watch-wait { grid-column: 2; }
 body.watch-wide .watch-h .pl-lb-row { font-size: 18px; } body.watch-wide .watch-h .pl-lb-row .face { width: 28px; height: 28px; }
 body.watch-wide .watch-box { max-width: 100%; justify-self: center; }
+/* phones, between rounds: a smaller standings list, so the boats picture gets more room */
+.pl-watch .watch-h .pl-lb { padding: 4px 8px; font-size: 13px; }
+.pl-watch .watch-h .pl-lb-row { font-size: 13px; padding: 0; }
+.pl-watch .watch-h .pl-lb-row .face { width: 17px; height: 17px; }
+.pl-watch .watch-h .pl-lb-h { font-size: 12px; }
+.pl-watch .toe-res .res-small { font-size: 19px; }
+.pl-watch .watch-box { aspect-ratio: 4 / 3; }
+body.watch-wide .watch-box { aspect-ratio: 16 / 10; }
+.pl-watch .watch-box { aspect-ratio: 4 / 5; }
+body.watch-wide .watch-box { aspect-ratio: 16 / 10; }
+.pl-watch .watch-h .pl-lb-row { font-size: 12px; } .pl-watch .watch-h .pl-lb-row .face { width: 15px; height: 15px; }

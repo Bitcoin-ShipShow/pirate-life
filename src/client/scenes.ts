@@ -150,7 +150,16 @@ export function toeFilmTimes(plank: number, players: number) {
 }
 
 /** Where each boat floats in the water (scene px) and how big it's drawn (further back = smaller). */
-function boatSpots(n: number) {
+function boatSpots(n: number, narrow = false) {
+  // narrow screens (phones): two boats a row, drawn bigger
+  if (narrow) {
+    const rows = Math.max(1, Math.ceil(n / 2));
+    return Array.from({ length: n }, (_, i) => {
+      const r = Math.floor(i / 2), inRow = Math.min(2, n - r * 2);
+      const s = 1.15 * (0.8 + 0.2 * (rows === 1 ? 1 : r / (rows - 1)));
+      return { x: 1800 + (inRow === 1 ? 0 : (i % 2 ? 1 : -1) * 235 * s), y: rows === 1 ? 1000 : 760 + (r * 470) / Math.max(1, rows - 1), s };
+    });
+  }
   const rows = Math.max(1, Math.ceil(n / 4));
   const perRow = Math.ceil(n / rows);
   const out: { x: number; y: number; s: number }[] = [];
@@ -255,6 +264,11 @@ export class ToeScene {
     requestAnimationFrame(loop);
   }
   private nailFill = "";
+  private narrow = false;
+  private isNarrow() {
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    return !!w && !!h && w / h < 1.5;
+  }
   private plankNames: string[] = [];
 
   private setFace(level: number, say?: string) {
@@ -320,7 +334,8 @@ export class ToeScene {
       return r;
     });
     // the boats, one per crew
-    this.spots = boatSpots(crews.length);
+    this.narrow = this.isNarrow();
+    this.spots = boatSpots(crews.length, this.narrow);
     this.boatLayer.innerHTML = "";
     this.canoes = [];
     this.rings = [];
@@ -404,7 +419,10 @@ export class ToeScene {
 
   private cam(cx: number, cy: number, w: number) {
     const h = (w * 9) / 16;
-    cx = Math.max(w / 2, Math.min(SEA.w - w / 2, cx));
+    // on a narrow picture only the middle of the view shows (the sides are cropped): keep that part in the painting
+    const aspect = this.el.clientWidth && this.el.clientHeight ? this.el.clientWidth / this.el.clientHeight : 16 / 9;
+    const vis = Math.min(w, h * aspect);
+    cx = Math.max(vis / 2, Math.min(SEA.w - vis / 2, cx));
     cy = Math.max(h / 2, Math.min(SEA.h - h / 2, cy));
     this.svg.setAttribute("viewBox", `${(cx - w / 2).toFixed(1)} ${(cy - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
   }
@@ -540,9 +558,23 @@ export class ToeScene {
       h.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)} 0 -39) scale(${s.toFixed(3)})`);
       h.g.style.opacity = e < HOP0 - 600 ? "0" : "1";
     }
+    // (the picture's shape can change after the film starts: lay the boats out again if it does)
+    if (this.el.clientWidth && this.isNarrow() !== this.narrow) {
+      this.narrow = this.isNarrow();
+      this.spots = boatSpots(this.spots.length, this.narrow);
+    }
     // ── the camera: the pirate, up with the nails, then down over all the boats
     const lastY = this.spots.length ? Math.max(...this.spots.map((s) => s.y)) : 905;
-    const boatsCam = { x: 1800, y: Math.min(1180, (880 + lastY) / 2 - 60), w: lastY > 1000 ? 1350 : 1120 };
+    let boatsCam = { x: 1800, y: Math.min(1180, (880 + lastY) / 2 - 60), w: lastY > 1000 ? 1350 : 1120 };
+    if (this.narrow && this.spots.length) {
+      // fit every boat (and its crew) into the narrow picture
+      const x0 = Math.min(...this.spots.map((p) => p.x - 220 * p.s)), x1 = Math.max(...this.spots.map((p) => p.x + 220 * p.s));
+      // (room underneath for the caption)
+      const y0 = Math.min(...this.spots.map((p) => p.y - 300 * p.s)), y1 = Math.max(...this.spots.map((p) => p.y + 70 * p.s)) + 180;
+      const aspect = this.el.clientWidth / this.el.clientHeight;
+      const w = Math.max((y1 - y0) * (16 / 9), (x1 - x0) * (16 / 9) / aspect);
+      boatsCam = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w };
+    }
     if (e < SNAP) this.cam(800, 450, 1600);
     else if (e < SHATTER) {
       const u = ease((e - SNAP) / FLY);
