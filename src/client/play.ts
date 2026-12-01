@@ -599,7 +599,7 @@ function drunk(s: PubState) {
       if (st && dd && document.body.dataset.screen === "drunk" && arenaCan!.size.w) {
         const mine = dd.drinkers[me];
         const a = mine ? dd.arenas[mine.arena] : undefined;
-        if (a) drawArena(arenaCan!.ctx, arenaCan!.size.w, arenaCan!.size.h, { arena: a, drinkers: dd.drinkers, simAt: dd.simAt, limit: st.settings.drunkLimit, practice: dd.practice, sick: dd.sick, me, myNail: nailX(Number(nailIn.value) / 100), names: (pk) => nameOf(st, pk), colors: COLORS });
+        if (a) drawArena(arenaCan!.ctx, arenaCan!.size.w, arenaCan!.size.h, { arena: a, drinkers: dd.drinkers, simAt: dd.simAt, limit: st.settings.drunkLimit, practice: dd.practice, sick: dd.sick, me, goAt: dd.practice ? undefined : st.goAt, myNail: nailX(Number(nailIn.value) / 100), names: (pk) => nameOf(st, pk), colors: COLORS });
       }
       requestAnimationFrame(loop);
     };

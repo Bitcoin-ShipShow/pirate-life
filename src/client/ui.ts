@@ -560,6 +560,8 @@ export interface ArenaDraw {
   sick?: string;
   /** The player watching (their pirate and nail are marked). */
   me?: string;
+  /** When the final started (server ms): a big red arrow points up at my pirate for the first few seconds. */
+  goAt?: number;
   /** My own slider, so my nail moves the instant I move it. */
   myNail?: number;
   names?: (pk: string) => string;
@@ -572,7 +574,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, w: number, h: number, o
   const t = performance.now();
   const band = 13; // room for names and meters under the floor
   const u = Math.min(w / (AW + 4), h / (AH + band + 2));
-  const ox = (w - AW * u) / 2, oy = Math.max(u, (h - (AH + band) * u) / 2);
+  // (spare height goes mostly underneath, where the "this is you" arrow points up from)
+  const ox = (w - AW * u) / 2, oy = Math.max(u, (h - (AH + band) * u) * 0.2);
   const X = (x: number) => ox + x * u, Y = (y: number) => oy + y * u;
   const bg = img("/art/tavern.webp");
   ctx.fillStyle = "#1a0f08";
@@ -686,6 +689,37 @@ export function drawArena(ctx: CanvasRenderingContext2D, w: number, h: number, o
     ctx.textBaseline = "middle";
     ctx.fillText(`${dr?.total ?? 0} / ${o.limit}`, cx, my + mh / 2);
   });
+  // the first seconds of the final: a big red arrow under your own pirate, pointing up at them
+  const meI = o.me ? a.pirates.indexOf(o.me) : -1;
+  if (meI >= 0 && n > 1 && o.goAt && now >= o.goAt - 3500 && now < o.goAt + 5000) {
+    const A = Math.max(u, 5);
+    const ax = X(pirateX(meI, n));
+    const tip = Y(AH) + A * 1.2 + Math.abs(Math.sin(t / 180)) * A * 1.5;
+    ctx.save();
+    ctx.fillStyle = "#ff2a2a";
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = Math.max(3, A * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(ax, tip);
+    ctx.lineTo(ax + A * 6, tip + A * 6);
+    ctx.lineTo(ax + A * 2.4, tip + A * 6);
+    ctx.lineTo(ax + A * 2.4, tip + A * 12);
+    ctx.lineTo(ax - A * 2.4, tip + A * 12);
+    ctx.lineTo(ax - A * 2.4, tip + A * 6);
+    ctx.lineTo(ax - A * 6, tip + A * 6);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.font = `900 ${A * 3.6}px "Arial Black", Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.lineWidth = Math.max(3, A * 0.8);
+    ctx.strokeStyle = "#000";
+    ctx.strokeText("THIS IS YOU!", ax, tip + A * 12.5);
+    ctx.fillStyle = "#fff";
+    ctx.fillText("THIS IS YOU!", ax, tip + A * 12.5);
+    ctx.restore();
+  }
   // the drinks (moved on a little from the last update, so they fall smoothly)
   const ahead = Math.min(0.15, Math.max(0, (now - o.simAt) / 1000));
   const g = feel(o.practice, n).g;
