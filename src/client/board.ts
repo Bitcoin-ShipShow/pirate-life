@@ -7,6 +7,7 @@ import { serverNow } from "./net.ts";
 import { Conn, loadConfig } from "./net.ts";
 import { $, championScene, clockText, countdownLeft, esc, fmt, nameOf, pic, pirateConfetti, secondsLeft } from "./ui.ts";
 import { BEACH_AFTER, ShowView } from "./views.ts";
+import { STATS_MS, toeFilmTimes } from "./scenes.ts";
 
 const cfg = await loadConfig();
 const view = new ShowView($("#view"));
@@ -55,11 +56,11 @@ function plankWarning(s: PubState, n: number) {
 }
 
 /** The top 10 by total points (live during the race); the top 5 get through. */
-function leaderboard(s: PubState, title: string) {
+function leaderboard(s: PubState, title: string, cut = true) {
   // (after the race, everyone who raced, including those now in the pit)
   const pks = s.stage === "canoe" && s.phase === "over" ? (s.canoe?.teams.flatMap((t) => t.members).filter((pk) => s.players[pk]) ?? []) : alive(s);
   const st = standings(s, pks).slice(0, 10);
-  const rows = st.map((x) => `<div class="lb${x.rank <= FINALISTS ? " in" : ""}"><span class="lb-r">${x.rank}</span>${face(s, x.pk)}<span class="lb-n">${esc(nameOf(s, x.pk))}</span><b>${fmt(x.total)}</b></div>${x.rank === FINALISTS && st.length > FINALISTS ? `<div class="lb-cut">▲ TOP ${FINALISTS} GET THROUGH ▲</div>` : ""}`).join("");
+  const rows = st.map((x) => `<div class="lb${x.rank <= FINALISTS ? " in" : ""}"><span class="lb-r">${x.rank}</span>${face(s, x.pk)}<span class="lb-n">${esc(nameOf(s, x.pk))}</span><b>${fmt(x.total)}</b></div>${cut && x.rank === FINALISTS && st.length > FINALISTS ? `<div class="lb-cut">▲ TOP ${FINALISTS} GET THROUGH ▲</div>` : ""}`).join("");
   return `<h3>${title}</h3>${rows}`;
 }
 
@@ -70,6 +71,8 @@ function render(s: PubState) {
   $("#bd-title").textContent = s.stage === "lobby" || s.stage === "done" ? "" : `${STAGE_TITLE[s.stage]}${s.phase === "practice" ? " · PRACTICE" : ""}`;
   $("#bd-join").classList.toggle("big", s.stage === "lobby");
   set("#bd-lb", null);
+  set("#bd-stats", null);
+  set("#bd-wait", null);
   howto(null);
   if (s.stage === "lobby") {
     const pks = Object.keys(s.players);
@@ -96,7 +99,13 @@ function render(s: PubState) {
     return panel(waiting(s));
   }
   panel(null);
-  if (s.stage === "toenail" && s.phase === "over") set("#bd-lb", leaderboard(s, "STANDINGS"));
+  // after Pirate's Toes: a big stats box first, then it shrinks to the banner and a small standings list
+  const toeOver = s.stage === "toenail" && s.phase === "over" && s.result?.stage === "toenail";
+  const since = toeOver ? serverNow() - s.deadline : 0;
+  const statsBig = toeOver && since < STATS_MS;
+  $("#bd-lb").classList.toggle("mini", toeOver);
+  if (toeOver && !statsBig) set("#bd-lb", leaderboard(s, "STANDINGS", false));
+  set("#bd-wait", toeOver && since >= STATS_MS + toeFilmTimes(s.result?.plank?.length ?? 0, alive(s).length).second ? "WAIT FOR THE NEXT ROUND" : null);
   if (s.stage === "canoe") {
     if (s.phase === "practice") howto(`<b>PRACTICE</b><span>🏁 Win the race</span><span>🎚️ Crews steer together with the slider</span><span>₿ Hit bitcoin to speed up</span><span>🚢 Steer around central bank barges</span>`);
     else if (s.phase === "play" || (s.phase === "over" && serverNow() < s.deadline + BEACH_AFTER)) set("#bd-lb", leaderboard(s, s.phase === "over" ? "FINAL STANDINGS" : "LIVE STANDINGS"));
@@ -120,8 +129,14 @@ function render(s: PubState) {
     } else if (r.stage === "toenail") {
       const w = s.toe!.teams[r.winner!];
       const plank = r.plank?.length ? ` · Walking the plank: ${r.plank.map((pk) => esc(nameOf(s, pk))).join(" and ")}` : "";
-      banner(`<b style="color:${w.color}">${esc(w.name)}</b> grew the longest toenail! <small>+${TOE_BONUS} bonus for each of them${plank}</small>`);
-      $("#bd-banner").classList.add("compact");
+      if (statsBig) {
+        banner(null);
+        set("#bd-stats", `<h1><b style="color:${w.color}">${esc(w.name)}</b> wins!</h1><p class="bd-stats-sub">+${TOE_BONUS} points for everyone on ${esc(w.name)}</p>${leaderboard(s, "STANDINGS", false)}`);
+      } else {
+        set("#bd-stats", null);
+        banner(`<b style="color:${w.color}">${esc(w.name)}</b> grew the longest toenail! <small>+${TOE_BONUS} for each of them${plank}</small>`);
+        $("#bd-banner").classList.add("compact");
+      }
     } else if (r.stage === "canoe") {
       const w = s.canoe!.teams[r.order![0]];
       banner(serverNow() < s.deadline + BEACH_AFTER ? `🏁 <b style="color:${w.color}">${esc(w.name)}</b> wins the race! <small>${r.pit?.length ? `${r.pit.length} pirate${r.pit.length === 1 ? "" : "s"} into the alligator pit` : "Everyone's through!"}</small>` : null);
@@ -136,7 +151,7 @@ function waiting(s: PubState) {
     const teams = s.toe!.teams;
     const n = teams.reduce((a, t) => a + t.members.length, 0);
     return `<p class="pl-next">Round 1</p><h1 class="huge">Grow Ho Ho</h1>
-      <p class="bd-sub">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.<br><small>You get points for correct answers, and for being on the winning team. Try to be #1!</small></p>
+      <p class="bd-sub">Make the pirate's toenails grow by typing words that appear in the <b>Bitcoin whitepaper</b>.</p>
       ${plankWarning(s, n)}
       <div class="rosters">${teams.map((t) => `<div class="roster" style="--tc:${t.color}"><h2>${esc(t.name)}</h2>${t.members.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div>`).join("")}</div>`;
   }
@@ -177,5 +192,5 @@ setInterval(() => {
   $("#bd-count").hidden = cd <= 0;
   if (cd > 0) $("#bd-count").textContent = String(cd);
   // the race result gives way to the beach film
-  if (s.stage === "canoe" && s.phase === "over") render(s);
+  if ((s.stage === "canoe" || s.stage === "toenail") && s.phase === "over") render(s);
 }, 150);

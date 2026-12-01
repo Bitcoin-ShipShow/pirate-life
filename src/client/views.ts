@@ -4,9 +4,11 @@
 import type { PubState } from "../shared/types.ts";
 import { alive } from "../shared/types.ts";
 import { serverNow } from "./net.ts";
+import { STATS_MS } from "./scenes.ts";
 import { autoCanvas, boatNow, drawArena, drawBoat, drawCourse, nameOf, nailLength, raceTime, riverFor, ToeScene, BeachScene, crewHead } from "./ui.ts";
 
-const BOATS_CAPTION = "Only the top 5 make it out of the next round alive! Get ready!";
+/** The captions after Pirate's Toes, one after the other. */
+const BOATS_CAPTIONS = ["The nails are now your boats! You're in teams of three.", "Get ready for the next round. Only 5 pirates will make it out alive."];
 const BEACH_ALL = "The final 5! Every pirate for themselves…";
 const BEACH_ME = "You made the final! Grab your toenail…";
 /** After Toe Boats, the race stays on screen this long, then the beach film starts. */
@@ -90,7 +92,8 @@ export class ShowView {
     if (s.phase === "over") {
       // the film: the lowest scorers walk the plank, the nails shatter into boats, the crews hop aboard
       const crews = (s.result?.crews ?? []).map((seeds) => ({ seeds }));
-      this.toe!.playFilm(s.deadline, crews, { nailLens: toe.teams.map((t) => nailLength(t.score, toe.scale)), caption: BOATS_CAPTION, plank: s.result?.plank ?? [] });
+      // (the film starts once the big stats box has shrunk away)
+      this.toe!.playFilm(s.deadline + STATS_MS, crews, { nailLens: toe.teams.map((t) => nailLength(t.score, toe.scale)), captions: BOATS_CAPTIONS, plank: s.result?.plank ?? [] });
     } else {
       this.toe!.stopFilm();
       this.toe!.update(s);

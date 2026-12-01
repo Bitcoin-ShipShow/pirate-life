@@ -613,3 +613,44 @@ body[data-stage="lobby"] .bd-panel .wait-sign.big, body[data-stage="lobby"] .bd-
 .res-warn { font: 900 20px/1.25 Arial, sans-serif; color: #ff8a7a; }
 /* long captions wrap instead of running off the picture */
 .toe-caption { white-space: normal; width: 90%; max-width: 90%; line-height: 1.15; }
+/* after Pirate's Toes on phones: the stats fill the screen, then shrink to one line */
+.toe-res .res-big { display: none; }
+.toe-res .res-small { font: 900 22px/1.2 Arial, sans-serif; color: #fff; text-align: center; animation: res-shrink .6s ease-out; }
+.toe-res .res-small b { color: #ffd23f; }
+body.toe-stats-big .toe-res .res-big { display: flex; flex-direction: column; gap: 18px; text-align: center; }
+body.toe-stats-big .toe-res .res-small { display: none; }
+body.toe-stats-big .watch-h { min-height: calc(100dvh - var(--brand-h) - 40px); display: flex; align-items: center; justify-content: center; border-width: 6px; border-color: #ffd23f; background: radial-gradient(ellipse at 50% 30%, #1e4f7a, #0b1f33 75%); box-shadow: 0 0 40px rgba(255, 210, 63, .45); }
+body.toe-stats-big .watch-box { display: none; }
+.res-big .res-head { font: 900 clamp(34px, 10vw, 54px)/1.05 "Arial Black", Arial, sans-serif; color: #ffd23f; text-shadow: 0 4px 0 #000; }
+.res-big span { font: 800 clamp(22px, 6.5vw, 32px)/1.3 Arial, sans-serif; color: #fff; }
+.res-big span b { color: #ffd23f; font-size: 1.15em; }
+.res-big .res-total { font-size: clamp(26px, 7.5vw, 38px); }
+@keyframes res-shrink { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+.pl-watch .wait-sign { margin: 0; }
+/* board: after Pirate's Toes, the big stats box (5 s), then the small standings and the wait notice */
+.bd-stats { position: absolute; z-index: 11; left: 50%; top: 52%; translate: -50% -50%; width: 1200px; max-height: 960px; overflow: hidden; text-align: center; background: radial-gradient(ellipse at 50% 20%, #1e4f7a, #0b1f33 75%); border: 8px solid #ffd23f; box-shadow: 0 0 60px rgba(255, 210, 63, .5), 14px 14px 0 #000; padding: 26px 50px 30px; animation: banner-in .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bd-stats h1 { font: 900 84px/1.05 "Arial Black", Arial, sans-serif; color: #fff; text-shadow: 0 5px 0 #000; margin: 0 0 6px; }
+.bd-stats-sub { font: 800 36px Arial, sans-serif; color: #ffd23f; margin: 0 0 18px; }
+.bd-stats h3 { font: 900 34px "Arial Black", Arial, sans-serif; color: #ffd23f; margin: 0 0 8px; }
+.bd-stats .lb { display: flex; align-items: center; gap: 14px; padding: 4px 120px; font: 800 36px Arial, sans-serif; color: #fff; }
+.bd-stats .lb .face { width: 50px; height: 50px; } .bd-stats .lb-r { width: 1.6em; text-align: right; color: #ffd23f; }
+.bd-stats .lb-n { flex: 1; text-align: left; } .bd-stats .lb b { font: 900 40px "Arial Black", Arial, sans-serif; color: #ffd23f; }
+.bd-lb.mini { width: 300px; top: 170px; padding: 6px 10px; font-size: 18px; animation: res-shrink .6s ease-out; }
+.bd-lb.mini h3 { font-size: 18px; } .bd-lb.mini .face { width: 24px; height: 24px; } .bd-lb.mini .lb b { font-size: 20px; } .bd-lb.mini .lb { padding: 1px 0; opacity: 1; font-weight: 700; color: #fff; }
+.bd-lb.mini .lb-n { color: #fff !important; }
+.bd-wait { position: absolute; z-index: 9; left: 50%; bottom: 30px; translate: -50% 0; width: max-content; }
+
+/* the Ship Show logo and name: bigger, in the pirate font; biggest on the waiting screens */
+.bd-brand { font: 400 46px/0.95 var(--sign); letter-spacing: .02em; padding: 8px 18px 8px 10px; gap: 14px; color: #ffd23f; text-shadow: 3px 3px 0 #000; }
+.bd-brand img { height: 92px; }
+body[data-stage="lobby"] .bd-brand, body[data-phase="intro"] .bd-brand, body[data-phase="hold"] .bd-brand, body[data-stage="done"] .bd-brand { font-size: 64px; }
+body[data-stage="lobby"] .bd-brand img, body[data-phase="intro"] .bd-brand img, body[data-phase="hold"] .bd-brand img, body[data-stage="done"] .bd-brand img { height: 130px; }
+.bd-lb:not(.mini) { top: 140px; }
+.brand-strip { font: 400 22px/1 var(--sign); letter-spacing: .06em; color: #ffd23f; text-shadow: 2px 2px 0 #000; }
+@media (min-width: 800px) {
+  :root { --brand-h: 64px; }
+  .brand-strip { font-size: 40px; gap: 14px; } .brand-strip img { height: 52px; }
+  body[data-screen="msg"], body[data-screen="join"] { --brand-h: 92px; }
+  body[data-screen="msg"] .brand-strip, body[data-screen="join"] .brand-strip { font-size: 58px; } body[data-screen="msg"] .brand-strip img, body[data-screen="join"] .brand-strip img { height: 76px; }
+}
+.bd-wait { bottom: auto; top: 225px; }

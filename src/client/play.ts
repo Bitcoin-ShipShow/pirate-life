@@ -8,6 +8,7 @@ import { Conn, loadConfig, plain, SEAT, serverNow } from "./net.ts";
 import { extensionSigner, hasExtension, pendingConnect, restoreSigner, startNostrConnect, withTimeout, type Signer } from "./signer.ts";
 import { $, autoCanvas, boatNow, clockText, countdownLeft, drawArena, drawBoat, drawCourse, esc, fmt, nameOf, pic, pirateConfetti, raceTime, riverFor, secondsLeft, toast, ToeScene, crewHead, championScene } from "./ui.ts";
 import { COLORS, ShowView } from "./views.ts";
+import { STATS_MS, toeFilmTimes } from "./scenes.ts";
 
 if (new URLSearchParams(location.search).has("reset")) {
   try {
@@ -241,10 +242,12 @@ function resultText(s: PubState) {
   if (r.stage === "toenail") {
     const won = s.toe!.teams[r.winner!]?.members.includes(me);
     const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
-    return `<div class="res"><b>${won ? "🎉 Your team won!" : "😬 Your team lost."}</b>
-      <span>Correct answers: ${ord(sc.toeRank ?? 0)} of ${sc.toeOf ?? 0} → <b>+${sc.toe ?? 0}</b>${won ? ` · Team bonus <b>+${TOE_BONUS}</b>` : ""}</span>
-      <span class="res-total">Total: <b>${total}</b>${rank ? ` · you're <b>#${rank}</b> of ${alive(s).length}` : ""}</span>
-      <span class="res-warn">Only the top ${FINALISTS} make it out of the next round alive! Get ready!</span></div>`;
+    // big for the first few seconds, then it shrinks to one line (see toeStats below)
+    const words = s.toe!.scored[me]?.length ?? 0;
+    return `<div class="res toe-res"><div class="res-big"><b class="res-head">${won ? "🎉 YOUR TEAM WON!" : "😬 Your team lost"}</b>
+      <span>You got <b>${words}</b> word${words === 1 ? "" : "s"} right for <b>${sc.toe ?? 0}</b> points${won ? `,<br>plus <b>${TOE_BONUS}</b> for your team winning.` : "."}</span>
+      <span class="res-total">Total: <b>${total}</b>${rank ? `<br>You're <b>#${rank}</b> of ${alive(s).length}` : ""}</span></div>
+      <div class="res-small">Total <b>${total}</b>${rank ? ` · You're <b>#${rank}</b> of ${alive(s).length}` : ""}</div></div>`;
   }
   if (r.stage === "canoe") {
     const rank = standings(s, alive(s)).find((x) => x.pk === me)?.rank;
@@ -279,7 +282,7 @@ function doneText(s: PubState) {
  *  where the captions are, is never cut off. */
 function fitWatch() {
   const box = $("#watch-box");
-  const room = innerHeight - $("#watch-h").offsetHeight - 40 - brandH();
+  const room = innerHeight - $("#watch-h").offsetHeight - 40 - brandH() - ($("#watch-wait").hidden ? 0 : $("#watch-wait").offsetHeight + 8);
   const w = Math.max(200, Math.min(box.parentElement!.clientWidth - 20, room * 1.6));
   box.style.width = `${Math.floor(w)}px`;
 }
@@ -296,12 +299,31 @@ function watch(s: PubState, head: string) {
   show("watch");
   fitWatch();
   const key = `${s.showId}:${s.result?.stage}`;
-  if (s.phase === "over" && !s.players[me]?.out && lastConfetti !== key) {
+  // (no confetti after Pirate's Toes: it would cover the stats box)
+  if (s.phase === "over" && s.stage !== "toenail" && !s.players[me]?.out && lastConfetti !== key) {
     lastConfetti = key;
     pirateConfetti();
   }
 }
 const brandH = () => $("#brand").offsetHeight || 0;
+
+// After Pirate's Toes: the stats fill the screen for a few seconds, then shrink to one line; the
+// "wait for the next round" notice comes up with the film's second caption.
+setInterval(() => {
+  const s = conn.state;
+  const on = !!s && s.stage === "toenail" && s.phase === "over" && document.body.dataset.screen === "watch";
+  const e = on ? serverNow() - s!.deadline : 0;
+  const big = on && e < STATS_MS;
+  if (document.body.classList.contains("toe-stats-big") !== big) {
+    document.body.classList.toggle("toe-stats-big", big);
+    if (on) fitWatch();
+  }
+  const wait = on && e >= STATS_MS + toeFilmTimes(s!.result?.plank?.length ?? 0, alive(s!).length).second;
+  if ($("#watch-wait").hidden === wait) {
+    $("#watch-wait").hidden = !wait;
+    fitWatch();
+  }
+}, 200);
 
 // ───── Warm-up: the guest question ─────
 let warmRight = "";

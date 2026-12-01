@@ -137,6 +137,18 @@ function uniqueIds(svg: string) {
   return svg.replace(/id="([a-z]+)"/g, `id="$1-${n}"`).replace(/url\(#([a-z]+)\)/g, `url(#$1-${n})`);
 }
 
+/** After Pirate's Toes, the stats show big for this long before the film starts. */
+export const STATS_MS = 5000;
+/**
+ * When the film's two captions appear (ms after the film starts): the first once the boats have
+ * landed, the second once every pirate has hopped in. `players`: pirates hopping into boats.
+ */
+export function toeFilmTimes(plank: number, players: number) {
+  const gap = Math.min(260, 2600 / Math.max(1, players));
+  const P = plankMs(plank);
+  return { first: P + LAND + 500, second: P + HOP0 + Math.max(0, players - 1) * gap + HOP_MS + 1500 };
+}
+
 /** Where each boat floats in the water (scene px) and how big it's drawn (further back = smaller). */
 function boatSpots(n: number) {
   const rows = Math.max(1, Math.ceil(n / 4));
@@ -145,11 +157,12 @@ function boatSpots(n: number) {
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / perRow), c = i % perRow;
     const inRow = Math.min(perRow, n - r * perRow);
-    const s = Math.min(1, 2.3 / Math.max(1, perRow)) * (0.75 + 0.25 * (rows === 1 ? 1 : r / (rows - 1)));
+    // big boats (neighbours may overlap a little), smaller in the rows further back
+    const s = Math.min(1.5, 3.4 / Math.max(1, perRow)) * (0.75 + 0.25 * (rows === 1 ? 1 : r / (rows - 1)));
     const y = rows === 1 ? 905 : 880 + (r * 430) / Math.max(1, rows - 1);
     // (kept left of the board's standings box, which covers the right edge)
     const span = 1000;
-    out.push({ x: 1800 - span / 2 + ((c + 0.5) * span) / inRow, y, s: Math.max(0.42, s) });
+    out.push({ x: 1800 - span / 2 + ((c + 0.5) * span) / inRow, y, s: Math.max(0.5, s) });
   }
   return out;
 }
@@ -176,7 +189,7 @@ export class ToeScene {
   private lens = [30, 30];
   private target = [30, 30];
   private faceLevel = -1;
-  private film: { start: number; final: boolean; key: string; myBoat: number; plank: number; caption: string; hopGap: number } | null = null;
+  private film: { start: number; final: boolean; key: string; myBoat: number; plank: number; captions: string[]; times: { first: number; second: number }; hopGap: number } | null = null;
   private centers: { x: number; y: number; scale: number }[] | null = null;
   private spots: { x: number; y: number; s: number }[] = [];
   private seatCount: number[] = [];
@@ -275,12 +288,12 @@ export class ToeScene {
    * nails snap off, fly up, shatter into one piece per boat, the pieces splash down as canoes and
    * the crews hop in. `final` jumps straight to the last frame (the background before Toe Boats).
    */
-  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; caption?: string; myBoat?: number; plank?: string[] } = {}) {
+  playFilm(start: number, crews: Crew[], opts: { final?: boolean; nailLens?: number[]; captions?: string[]; myBoat?: number; plank?: string[] } = {}) {
     const plank = opts.plank ?? [];
     const key = `${start}:${opts.final}:${opts.myBoat}:${plank.join(",")}:${crews.map((c) => c.seeds.join(",") + c.color).join("|")}`;
     if (this.film?.key === key) return;
     const nPlayers = crews.reduce((a, c) => a + Math.min(PER_BOAT, c.seeds.length), 0);
-    this.film = { start, final: !!opts.final, key, myBoat: opts.myBoat ?? -1, plank: plankMs(plank.length), caption: opts.caption ?? "", hopGap: Math.min(260, 2600 / Math.max(1, nPlayers)) };
+    this.film = { start, final: !!opts.final, key, myBoat: opts.myBoat ?? -1, plank: plankMs(plank.length), captions: opts.captions ?? [], times: toeFilmTimes(plank.length, nPlayers), hopGap: Math.min(260, 2600 / Math.max(1, nPlayers)) };
     if (opts.nailLens) this.lens = [...opts.nailLens];
     this.target = [...this.lens];
     for (let i = 0; i < 2; i++) this.nails[i].setAttribute("d", nailPath(this.lens[i], TOES[i].dir));
@@ -527,7 +540,7 @@ export class ToeScene {
     }
     // ── the camera: the pirate, up with the nails, then down over all the boats
     const lastY = this.spots.length ? Math.max(...this.spots.map((s) => s.y)) : 905;
-    const boatsCam = { x: 1940, y: Math.min(1180, (880 + lastY) / 2 - 40), w: lastY > 1000 ? 1500 : 1300 };
+    const boatsCam = { x: 1800, y: Math.min(1180, (880 + lastY) / 2 - 60), w: lastY > 1000 ? 1350 : 1120 };
     if (e < SNAP) this.cam(800, 450, 1600);
     else if (e < SHATTER) {
       const u = ease((e - SNAP) / FLY);
@@ -540,7 +553,9 @@ export class ToeScene {
         this.cam(sp.x, sp.y + 30 * sp.s, 760 * Math.max(0.7, sp.s));
       } else this.cam(lerp(APEX.x - 100, boatsCam.x, u), lerp(520, boatsCam.y, u), lerp(1400, boatsCam.w, u));
     }
-    this.setCaption(this.film.caption, e > LAND + 500);
+    // the captions, one after the other: the boats, then the next round
+    const [c1 = "", c2 = ""] = this.film.captions;
+    this.setCaption(all >= this.film.times.second && c2 ? c2 : c1, all >= this.film.times.first);
   }
 
   /** The plank: it slides out, and each pirate on it walks to the end and drops into the sea. */
