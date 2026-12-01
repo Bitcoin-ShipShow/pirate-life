@@ -79,7 +79,6 @@ function render(s: PubState) {
     const pks = Object.keys(s.players);
     panel(`<h1 class="pl-logo huge">Shiver Me Toenails</h1><p class="bd-sub">Three games. One champion. ${fmt(s.settings.prizeSats)} sats and the Championship Belt.</p>
       ${waitSign("WAIT FOR THE HOST TO START THE FIRST ROUND")}
-      ${plankWarning(s, pks.length)}
       <div class="crew">${pks.map((pk) => `<span>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div><p class="bd-sub small">${pks.length} pirate${pks.length === 1 ? "" : "s"} aboard</p>`);
     return banner(null);
   }
@@ -177,7 +176,7 @@ function warmBoard(s: PubState) {
   const n = w.correct.length;
   panel(`<div class="warm-board-q">${esc(w.question)}</div><div class="warm-board-a">${esc(w.answer ?? "")}</div>
     <div class="warm-board-count">✅ ${n ? `${n} pirate${n === 1 ? "" : "s"} got it!` : "Nobody got it!"}</div>
-    ${n ? who(s, w.correct) : ""}`);
+    ${n ? who(s, w.correct) : ""}${plankWarning(s, Object.keys(s.players).length)}`);
 }
 
 setInterval(() => {

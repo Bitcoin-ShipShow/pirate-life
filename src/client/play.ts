@@ -187,7 +187,6 @@ function lobbyText(s: PubState) {
     <p class="si-prize">🏆 The champion wins <b>${fmt(s.settings.prizeSats)} sats</b> and the <b>Bitcoin Ship Show Hardcore Championship Belt</b>!</p>
     ${waitSign("WAIT FOR THE HOST TO START THE FIRST ROUND")}
     <p class="pl-hint">💡 Hint: you're going to be <b>typing</b> in round 1.</p>
-    ${plankWarning(s, n)}
     <p class="pl-aboard-h">${n} pirate${n === 1 ? "" : "s"} aboard</p>
     <div class="pl-aboard">${Object.keys(s.players).map((pk) => `<span${pk === me ? ' class="me"' : ""}>${face(s, pk)}${esc(nameOf(s, pk))}</span>`).join("")}</div></div>`;
 }
@@ -378,7 +377,7 @@ $("#warm-form").addEventListener("submit", async (e) => {
 function warmOverText(s: PubState) {
   const w = s.warm!;
   const got = w.correct.includes(me);
-  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Grow Ho Ho</b>!</p></div>`;
+  return `<div class="card warm-over"><p class="pl-next">Warm-up</p><p class="warm-q-small">${esc(w.question)}</p><p class="warm-answer">${esc(w.answer ?? "")}</p><p class="warm-you ${got ? "good" : "bad"}">${got ? "✅ You got it!" : "❌ Not this time"}</p><p class="pl-small">${w.correct.length} pirate${w.correct.length === 1 ? "" : "s"} got it right. Next up: <b>Grow Ho Ho</b>!</p>${plankWarning(s, Object.keys(s.players).length)}</div>`;
 }
 
 // ───── Game 1: words ─────
