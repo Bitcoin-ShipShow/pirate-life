@@ -347,6 +347,8 @@ export class Game {
   /** 3-2-1, then the game is on. */
   go() {
     if (this.s.phase !== "intro" || !STAGES.includes(this.s.stage)) throw new GameError("Nothing to start");
+    // the warm-up's answer goes up on the audience screen as soon as answering starts
+    if (this.s.warm) this.s.warm.answer = this.s.quiz?.answer.split("/")[0].trim();
     this.start(false);
   }
 

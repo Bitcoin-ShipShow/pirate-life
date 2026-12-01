@@ -172,7 +172,7 @@ function warmBoard(s: PubState) {
   banner(null);
   // one layout throughout: the question stays put; who's got it fills in live; the answer at the end
   const n = w.correct.length;
-  const answer = s.phase === "over" ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : "";
+  const answer = s.phase !== "intro" && w.answer ? `<div class="warm-board-a">${esc(w.answer ?? "")}</div>` : "";
   const count = s.phase === "intro" ? "" : `<div class="warm-board-count">✅ ${n ? `${n} pirate${n === 1 ? "" : "s"} got it${s.phase === "over" ? "!" : " so far"}` : s.phase === "over" ? "Nobody got it!" : "Nobody's got it yet…"}</div>`;
   panel(`<p class="pl-next">This is a warm-up round · no points</p><div class="warm-board-q">${esc(w.question)}</div>${answer}${count}${n ? who(s, w.correct) : ""}`);
 }
